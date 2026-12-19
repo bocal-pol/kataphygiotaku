@@ -21,8 +21,27 @@ import info.rando.refuges.data.*
 import org.junit.Rule
 import org.junit.Test
 
-abstract class Base(nuit: Boolean) {
-    @get:Rule val paparazzi = Paparazzi(
+/** Enregistre les captures en pleine résolution (1080×1920) pour la fiche Play Store. */
+class PleineTaille(private val nuit: Boolean) : app.cash.paparazzi.SnapshotHandler {
+    private val ordre = listOf("autour", "fiche", "securite", "apropos")
+    override fun newFrameHandler(snapshot: app.cash.paparazzi.Snapshot, frameCount: Int, fps: Int) = object : app.cash.paparazzi.SnapshotHandler.FrameHandler {
+        override fun handle(image: java.awt.image.BufferedImage) {
+            val nom = snapshot.testName.methodName
+            val i = ordre.indexOf(nom); if (i < 0) return
+            val dir = java.io.File(System.getProperty("user.dir"), "../fastlane/metadata/android/fr-FR/images/phoneScreenshots").apply { mkdirs() }
+            javax.imageio.ImageIO.write(image, "png", java.io.File(dir, "${i + 1 + if (nuit) 4 else 0}_${nom}${if (nuit) "_sombre" else ""}.png"))
+        }
+        override fun close() {}
+    }
+    override fun close() {}
+}
+
+abstract class Base(nuit: Boolean, store: Boolean = false) {
+    @get:Rule val paparazzi = if (store) Paparazzi(
+        deviceConfig = DeviceConfig.PIXEL_6.copy(screenHeight = 1920, nightMode = if (nuit) NightMode.NIGHT else NightMode.NOTNIGHT, softButtons = false),
+        showSystemUi = false,
+        snapshotHandler = PleineTaille(nuit),
+    ) else Paparazzi(
         deviceConfig = DeviceConfig.PIXEL_6.copy(nightMode = if (nuit) NightMode.NIGHT else NightMode.NOTNIGHT, softButtons = false),
         maxPercentDifference = 100.0,
         showSystemUi = false,
@@ -60,6 +79,8 @@ abstract class Base(nuit: Boolean) {
     }
 
     @Test fun securite() = ecran { SecuriteContenu(pos, 78, {}, {}, {}, {}) }
+
+    @Test fun apropos() = ecran { AProposContenu({}, {}, null, null, {}) }
 
     @Test fun carte() = ecran {
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFE8EBD9), Color(0xFFD5DCC2), Color(0xFFC9D2B4))))) {
@@ -129,3 +150,7 @@ abstract class Base(nuit: Boolean) {
 
 class ApercuClair : Base(false)
 class ApercuSombre : Base(true)
+
+/** Captures Play Store : lancées seulement avec -Dstore=true (./gradlew testDebugUnitTest -Pstore). */
+class ApercuStore : Base(false, true) { @org.junit.Before fun seulementSiDemande() = org.junit.Assume.assumeTrue(System.getProperty("store") == "true") }
+class ApercuStoreSombre : Base(true, true) { @org.junit.Before fun seulementSiDemande() = org.junit.Assume.assumeTrue(System.getProperty("store") == "true") }

@@ -25,7 +25,7 @@ import info.rando.refuges.util.Geo
 import kotlin.math.roundToInt
 
 @Composable
-fun SecuriteScreen(vm: AppViewModel) {
+fun SecuriteScreen(vm: AppViewModel, onAPropos: () -> Unit = {}) {
     val pos by vm.position.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
     val batterie = remember { (ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as BatteryManager).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }
@@ -33,14 +33,14 @@ fun SecuriteScreen(vm: AppViewModel) {
         appeler = { num -> ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + num.replace(" ", "")))) },
         sms = { t -> ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", t)) },
         partager = { t -> partagerTexte(ctx, t) },
-        lien = { u -> ouvrirLien(ctx, u) })
+        lien = { u -> ouvrirLien(ctx, u) }, onAPropos = onAPropos)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SecuriteContenu(pos: Location?, batterie: Int, appeler: (String) -> Unit, sms: (String) -> Unit, partager: (String) -> Unit, lien: (String) -> Unit) {
+fun SecuriteContenu(pos: Location?, batterie: Int, appeler: (String) -> Unit, sms: (String) -> Unit, partager: (String) -> Unit, lien: (String) -> Unit, onAPropos: () -> Unit = {}) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        LargeTopAppBar(title = { Text("Sécurité") }, colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background))
+        LargeTopAppBar(title = { Text("Sécurité") }, actions = { IconButton(onAPropos) { Ico(R.drawable.ic_lu_info, desc = "À propos") } }, colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             // Appel d'urgence
             Surface(Modifier.fillMaxWidth().clickableSimple { appeler("112") }, shape = MaterialTheme.shapes.large, color = Taku.danger, contentColor = Color.White) {

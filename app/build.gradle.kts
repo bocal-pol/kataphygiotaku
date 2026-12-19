@@ -12,7 +12,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "info.rando.refuges"
+        applicationId = "io.github.bocalpol.kataphygiotaku"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
@@ -36,6 +36,13 @@ android {
             keyAlias = valeur("keyAlias", "KEY_ALIAS")
             keyPassword = valeur("keyPassword", "KEY_PASSWORD")
         }
+    }
+
+    // Deux distributions : GitHub (vérifie les nouvelles versions) et Play Store (mises à jour par Google Play uniquement)
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("github") { dimension = "distribution"; buildConfigField("Boolean", "MAJ_GITHUB", "true") }
+        create("play") { dimension = "distribution"; buildConfigField("Boolean", "MAJ_GITHUB", "false") }
     }
 
     buildTypes {
@@ -72,4 +79,14 @@ dependencies {
 dependencies {
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
+}
+
+// Captures Play Store : ./gradlew testDebugUnitTest -Pstore
+tasks.withType<Test>().configureEach {
+    systemProperty("store", if (project.hasProperty("store")) "true" else "false")
+}
+
+// Les tests JVM (Paparazzi) ont besoin des classes du JDK (java.awt, javax.imageio)
+tasks.matching { it.name.matches(Regex("compile.*DebugUnitTestKotlin")) }.configureEach {
+    (this as org.jetbrains.kotlin.gradle.tasks.KotlinCompile).compilerOptions.noJdk.set(false)
 }

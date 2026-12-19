@@ -1,0 +1,30 @@
+Où dormir ce soir ? Où remplir sa gourde ? Kataphygiotaku trouve en un coup d'œil les refuges, cabanes et points d'eau les plus proches de vous, avec la distance et la direction à suivre.
+
+🏔️ REFUGES ET CABANES
+Toutes les données de refuges.info : refuges gardés, cabanes non gardées, gîtes, abris, passages délicats. Pour chaque lieu : état, nombre de places, équipements (poêle, couvertures, eau, bois…), accès, remarques, commentaires et photos des randonneurs.
+
+💧 POINTS D'EAU PARTOUT
+Les fontaines, robinets, sources et points d'eau d'OpenStreetMap, dans le monde entier. Les cimetières, qui ont souvent un robinet, sont signalés, tout comme l'eau déclarée non potable.
+
+🧭 AUTOUR DE MOI
+L'abri et l'eau les plus proches en tête de liste, une flèche qui suit la boussole, le dénivelé à faire. Rayon de 2 à 20 km.
+
+🗺️ CARTES
+OpenTopoMap, IGN Plan et photos aériennes, carte nationale suisse, OpenStreetMap. Surcouche des pentes de plus de 30° pour évaluer le risque d'avalanche. Contours des massifs.
+
+📍 TRACES GPX
+Importez vos traces, visualisez-les sur la carte avec distance, dénivelé, profil et temps de marche. Découvrez les refuges et points d'eau le long du parcours. Supprimez-les après la rando.
+
+📶 HORS LIGNE
+Favoris, zones et massifs téléchargés, cartes IGN et swisstopo disponibles sans réseau.
+
+☀️ MÉTÉO ET SÉCURITÉ
+Prévisions à 5 jours à l'altitude du refuge (isotherme 0 °C, rafales, neige), heure du coucher du soleil. Écran sécurité : appel du 112, position à envoyer par SMS, numéros utiles, bulletins avalanche.
+
+📱 WIDGET
+L'abri et le point d'eau les plus proches directement sur l'écran d'accueil.
+
+🔒 RESPECT DE LA VIE PRIVÉE
+Gratuit, sans publicité, sans compte, sans traceur. Votre position reste sur votre téléphone.
+
+Données : refuges.info (CC BY-SA), © les contributeurs OpenStreetMap (ODbL), Open-Meteo, IGN, swisstopo, OpenTopoMap. Les informations sont fournies par des bénévoles : vérifiez toujours sur place.

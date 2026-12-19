@@ -1,0 +1,1 @@
+Première version : refuges et points d'eau autour de vous, cartes, traces GPX, météo, hors ligne et widget.

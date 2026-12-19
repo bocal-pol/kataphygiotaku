@@ -31,8 +31,6 @@ object Tuiles {
         FondCarte("SwissTopo", "Suisse – carte nationale", SourceUrl("SwissTopo", 0, 18, ".jpeg",
             "https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.pixelkarte-farbe/default/current/3857/{z}/{x}/{y}.jpeg", "© swisstopo"), true),
         FondCarte("OpenStreetMap", "Carte OSM standard", TileSourceFactory.MAPNIK, false),
-        FondCarte("Satellite", "Imagerie mondiale Esri", SourceUrl("Esri", 0, 18, ".jpg",
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", "© Esri"), false),
     )
 
     /** Surcouche des pentes > 30° (IGN) — utile pour évaluer le risque d'avalanche. */

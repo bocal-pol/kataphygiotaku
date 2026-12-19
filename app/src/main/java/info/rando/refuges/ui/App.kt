@@ -93,7 +93,8 @@ fun App(vm: AppViewModel) {
                 composable("proches") { ProchesScreen(vm, ouvrir, versCarte) }
                 composable("traces") { TracesScreen(vm, ouvrir, versCarte) }
                 composable("favoris") { FavorisScreen(vm, ouvrir, onMassifs = { nav.navigate("massifs") }) }
-                composable("sos") { SecuriteScreen(vm) }
+                composable("sos") { SecuriteScreen(vm, onAPropos = { nav.navigate("apropos") }) }
+                composable("apropos") { AProposScreen(retour = { nav.popBackStack() }) }
                 composable("fiche") { FicheScreen(vm, retour = { nav.popBackStack() }, versCarte = versCarte) }
                 composable("massifs") { MassifsScreen(vm, retour = { nav.popBackStack() }, versCarte = { lat, lon ->
                     vm.centrer(lat, lon, 11.0); nav.allerOnglet("carte") }) }

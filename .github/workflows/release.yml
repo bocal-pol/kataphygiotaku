@@ -36,14 +36,20 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testDebugUnitTest assembleRelease -x verifyPaparazziDebug
+        run: ./gradlew --no-daemon testGithubDebugUnitTest assembleGithubRelease bundlePlayRelease
 
       - name: Vérifier la version
         if: startsWith(github.ref, 'refs/tags/v')
         run: |
           VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           if [ "v$VN" != "${GITHUB_REF_NAME}" ]; then echo "::error::Tag ${GITHUB_REF_NAME} ≠ versionName $VN"; exit 1; fi
-          cp app/build/outputs/apk/release/app-release.apk "Kataphygiotaku-$VN.apk"
+          cp app/build/outputs/apk/github/release/app-github-release.apk "Kataphygiotaku-$VN.apk"
+
+      - name: AAB pour le Play Store (artefact du workflow, à téléverser dans la Play Console)
+        uses: actions/upload-artifact@v4
+        with:
+          name: play-store-aab
+          path: app/build/outputs/bundle/playRelease/app-play-release.aab
 
       - name: Release GitHub
         if: startsWith(github.ref, 'refs/tags/v')

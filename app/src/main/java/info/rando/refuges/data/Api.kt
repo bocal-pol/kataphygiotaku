@@ -300,7 +300,7 @@ class Api(cacheDir: File) {
             }
             return res
         }
-        const val USER_AGENT = "RefugesRando-Android/1.0"
+        const val USER_AGENT = "Kataphygiotaku-Android/" + info.rando.refuges.BuildConfig.VERSION_NAME
 
         fun parseFeatures(json: String, complet: Boolean): List<Point> {
             val feats = JSONObject(json).optJSONArray("features") ?: return emptyList()

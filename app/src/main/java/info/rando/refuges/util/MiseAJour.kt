@@ -44,6 +44,7 @@ object MiseAJour {
 
     /** Au plus une vérification par jour ; [forcer] pour le bouton manuel. */
     suspend fun verifier(ctx: Context, forcer: Boolean = false): Version? = withContext(Dispatchers.IO) {
+        if (!BuildConfig.MAJ_GITHUB) return@withContext null
         val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val maintenant = System.currentTimeMillis()
         if (!forcer && maintenant - p.getLong("derniere", 0) < JOUR) return@withContext null

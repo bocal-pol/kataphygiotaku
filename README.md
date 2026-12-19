@@ -15,7 +15,7 @@ Android 8.0 minimum.
 
 ## Fonctionnalités
 - **Carte** : refuges gardés, cabanes non gardées, gîtes, abris, points d'eau, passages délicats, bâtiments ;
-  fonds OpenTopoMap, IGN Plan, IGN Photos, SwissTopo, OSM, satellite ; surcouche pentes > 30° (IGN) ;
+  fonds OpenTopoMap, IGN Plan, IGN Photos, SwissTopo, OSM ; surcouche pentes > 30° (IGN) ;
   contours des massifs ; points d'eau OpenStreetMap partout dans le monde (fontaines, robinets, sources,
   recharges de gourde dans les commerces, toilettes avec eau potable, cimetières, eau non potable signalée) ; recherche de refuges et de lieux ;
   appui long = coordonnées et distance d'un point.
@@ -38,7 +38,7 @@ Android 8.0 minimum.
 ## Design
 Palette SiteV26, domaine « Création, loisirs et voyages » (chartreuse), accent rando **#3F5813** (clair) / **#92CD2D** (sombre),
 teinte #E9EFD8, fonds #F3F4EF / #070809. Police Inter, icônes Lucide (ISC), rayons 6/8 px. Thème clair et sombre.
-Aperçus d'écrans (Paparazzi, sans émulateur) : `./gradlew recordPaparazziDebug` → `app/src/test/snapshots/images/`.
+Aperçus d'écrans (Paparazzi, sans émulateur) : `./gradlew recordPaparazziGithubDebug` → `app/src/test/snapshots/images/`.
 
 ## Publier une nouvelle version
 1. Augmenter `versionCode` et `versionName` dans `app/build.gradle.kts` (ex. `3` / `"1.2"`).
@@ -50,9 +50,14 @@ Secrets du dépôt nécessaires (Settings → Secrets and variables → Actions)
 La clé de signature n'est jamais versionnée : la perdre empêche toute mise à jour des installations existantes.
 
 ## Compiler
-JDK 17+ et Android SDK 35 : `./gradlew assembleRelease` (signé avec `keystore.properties` s'il existe, sinon avec la clé de debug) (APK dans `app/build/outputs/apk/release/`).
+JDK 17+ et Android SDK 35. Deux variantes :
+- **github** : `./gradlew assembleGithubRelease` → APK, vérifie les nouvelles versions publiées sur GitHub ;
+- **play** : `./gradlew bundlePlayRelease` → AAB pour le Play Store (pas d'auto-mise à jour, règle Google Play).
+
+Signature avec `keystore.properties` s'il existe, sinon clé de debug. Tests : `./gradlew testGithubDebugUnitTest`.
+Captures Play Store (1080×1920 réduites) : `./gradlew testGithubDebugUnitTest -Pstore`. Publication Play : voir [PLAY_STORE.md](PLAY_STORE.md).
 
 ## Sources de données
 - https://www.refuges.info/api (bbox, point, commentaires, polygones, massif)
 - Overpass API (OpenStreetMap), Nominatim (recherche de lieux)
-- Open-Meteo (météo), Géoplateforme IGN, swisstopo, OpenTopoMap, Esri
+- Open-Meteo (météo), Géoplateforme IGN, swisstopo, OpenTopoMap
