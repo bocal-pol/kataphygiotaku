@@ -1,9 +1,10 @@
 name: Publication
 
-# Pousser un tag "v1.2" (après avoir mis versionName = "1.2" dans app/build.gradle.kts)
-# compile l'APK signé et crée la Release GitHub correspondante.
+# Publie automatiquement une Release GitHub quand la version (versionName dans app/build.gradle.kts)
+# arrive sur main et n'a pas encore été publiée. Pousser un tag "v1.2" fonctionne aussi.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -16,50 +17,60 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Version à publier ?
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
+          echo "vn=$VN" >> "$GITHUB_OUTPUT"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::notice::Secrets de signature absents : publication ignorée."
+            echo "publier=false" >> "$GITHUB_OUTPUT"
+          elif gh release view "v$VN" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::La version v$VN est déjà publiée."
+            echo "publier=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publier=true" >> "$GITHUB_OUTPUT"
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cle.jks"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/cle.jks" >> "$GITHUB_ENV"
+          fi
+
       - uses: actions/setup-java@v4
+        if: steps.version.outputs.publier == 'true'
         with:
           distribution: temurin
           java-version: "21"
 
       - uses: gradle/actions/setup-gradle@v4
-
-      - name: Clé de signature
-        id: cle
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::notice::Secrets de signature absents : publication automatique ignorée (version publiée manuellement)."
-            echo "ok=false" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          echo "ok=true" >> "$GITHUB_OUTPUT"
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cle.jks"
-          echo "KEYSTORE_FILE=$RUNNER_TEMP/cle.jks" >> "$GITHUB_ENV"
+        if: steps.version.outputs.publier == 'true'
 
       - name: Tests et compilation
-        if: steps.cle.outputs.ok == 'true'
+        if: steps.version.outputs.publier == 'true'
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testGithubDebugUnitTest assembleGithubRelease bundlePlayRelease
-
-      - name: Vérifier la version
-        if: steps.cle.outputs.ok == 'true' && startsWith(github.ref, 'refs/tags/v')
         run: |
-          VN=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
-          if [ "v$VN" != "${GITHUB_REF_NAME}" ]; then echo "::error::Tag ${GITHUB_REF_NAME} ≠ versionName $VN"; exit 1; fi
-          cp app/build/outputs/apk/github/release/app-github-release.apk "Kataphygiotaku-$VN.apk"
+          ./gradlew --no-daemon testGithubDebugUnitTest assembleGithubRelease bundlePlayRelease
+          cp app/build/outputs/apk/github/release/app-github-release.apk "Kataphygiotaku-${{ steps.version.outputs.vn }}.apk"
 
-      - name: AAB pour le Play Store (artefact du workflow, à téléverser dans la Play Console)
-        if: steps.cle.outputs.ok == 'true'
+      - name: AAB pour le Play Store (artefact à téléverser dans la Play Console)
+        if: steps.version.outputs.publier == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: play-store-aab
+          name: play-store-aab-${{ steps.version.outputs.vn }}
           path: app/build/outputs/bundle/playRelease/app-play-release.aab
 
       - name: Release GitHub
-        if: steps.cle.outputs.ok == 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.version.outputs.publier == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && gh release upload "$GITHUB_REF_NAME" Kataphygiotaku-*.apk --clobber || gh release create "$GITHUB_REF_NAME" Kataphygiotaku-*.apk --title "Kataphygiotaku ${GITHUB_REF_NAME#v}" --generate-notes
+          VN: ${{ steps.version.outputs.vn }}
+        run: |
+          NOTES="fastlane/metadata/android/fr-FR/changelogs/$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts).txt"
+          [ -f "$NOTES" ] || NOTES=/dev/null
+          { cat "$NOTES"; echo; echo "**Installation** : télécharger le fichier .apk ci-dessous sur le téléphone et l'ouvrir."
+            echo "Mises à jour automatiques : [Obtainium](https://github.com/ImranR98/Obtainium) avec l'adresse de ce dépôt."; } > notes.md
+          gh release create "v$VN" "Kataphygiotaku-$VN.apk" --target "$GITHUB_SHA" --title "Kataphygiotaku $VN" --notes-file notes.md

@@ -42,8 +42,8 @@ Aperçus d'écrans (Paparazzi, sans émulateur) : `./gradlew recordPaparazziGith
 
 ## Publier une nouvelle version
 1. Augmenter `versionCode` et `versionName` dans `app/build.gradle.kts` (ex. `3` / `"1.2"`).
-2. `git commit -am "Version 1.2" && git tag v1.2 && git push && git push --tags`
-3. GitHub Actions compile, signe et crée la Release `v1.2` avec l'APK.
+2. Ajouter les notes de version dans `fastlane/metadata/android/fr-FR/changelogs/<versionCode>.txt`.
+3. `git commit -am "Version 1.2" && git push` : GitHub Actions voit une version non publiée, compile, signe et crée la Release `v1.2` avec l'APK (et l'AAB Play Store en artefact).
 
 Secrets du dépôt nécessaires (Settings → Secrets and variables → Actions) :
 `KEYSTORE_BASE64` (le fichier `.jks` encodé en base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
