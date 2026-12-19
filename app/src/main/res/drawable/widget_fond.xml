@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <gradient android:angle="300" android:startColor="@color/w_fond_haut" android:endColor="@color/w_fond_bas" />
+            <corners android:radius="24dp" />
+        </shape>
+    </item>
+    <!-- silhouette de montagnes en filigrane -->
+    <item android:gravity="bottom|end" android:width="180dp" android:height="64dp">
+        <vector android:width="180dp" android:height="64dp" android:viewportWidth="180" android:viewportHeight="64">
+            <path android:fillColor="#12FFFFFF" android:pathData="M0,64 L46,20 L70,40 L104,6 L138,36 L156,24 L180,40 A24,24 0 0 1 156,64 Z" />
+            <path android:fillColor="#0DFFFFFF" android:pathData="M30,64 L78,30 L100,46 L130,22 L171,58 A24,24 0 0 1 156,64 Z" />
+        </vector>
+    </item>
+</layer-list>

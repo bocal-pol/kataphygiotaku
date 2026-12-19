@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kataphygiotaku : deux sommets et un sentier, palette SiteV26 rando (chartreuse) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- sommet arrière -->
+    <path android:fillColor="#92CD2D" android:pathData="M48,72 L66,42 L84,72 Z" />
+    <!-- sommet principal -->
+    <path android:fillColor="#E9EFD8" android:pathData="M24,72 L46,36 L68,72 Z" />
+    <!-- neige -->
+    <path android:fillColor="#FFFFFF" android:pathData="M46,36 L39.3,47 L44,44.5 L47.5,48 L52.5,46 Z" />
+    <!-- sentier -->
+    <path android:strokeColor="#3F5813" android:strokeWidth="2.6" android:strokeLineCap="round"
+        android:pathData="M40,72 Q50,66 44,61 Q38,56 48,52" />
+    <!-- sol -->
+    <path android:strokeColor="#E9EFD8" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M28,76 L80,76" />
+</vector>

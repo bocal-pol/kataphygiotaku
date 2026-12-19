@@ -1,0 +1,18 @@
+# Gradle / Android
+.gradle/
+.kotlin/
+build/
+app/build/
+local.properties
+*.iml
+.idea/
+captures/
+
+# Clé de signature : ne JAMAIS versionner
+keystore.properties
+*.jks
+*.keystore
+
+# APK générés localement (publiés via les Releases GitHub)
+*.apk
+*.aab

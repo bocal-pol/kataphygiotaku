@@ -1,0 +1,13 @@
+<resources>
+    <color name="accent">#92CD2D</color>
+    <color name="teinte">#1F2A0C</color>
+    <color name="fond">#070809</color>
+    <color name="carte">#15171B</color>
+    <color name="encre">#FFFFFF</color>
+    <color name="encre_secondaire">#9CA3AF</color>
+    <color name="w_fond_haut">#1A2309</color>
+    <color name="w_fond_bas">#0D1104</color>
+    <color name="w_texte">#FFFFFF</color>
+    <color name="w_texte_doux">#B5D57C</color>
+    <color name="w_ligne">#14FFFFFF</color>
+</resources>

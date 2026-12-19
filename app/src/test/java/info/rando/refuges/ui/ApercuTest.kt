@@ -1,0 +1,131 @@
+package info.rando.refuges.ui
+
+import android.location.Location
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.FrameLayout
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import app.cash.paparazzi.DeviceConfig
+import app.cash.paparazzi.Paparazzi
+import com.android.resources.NightMode
+import info.rando.refuges.Fiche
+import info.rando.refuges.R
+import info.rando.refuges.data.*
+import org.junit.Rule
+import org.junit.Test
+
+abstract class Base(nuit: Boolean) {
+    @get:Rule val paparazzi = Paparazzi(
+        deviceConfig = DeviceConfig.PIXEL_6.copy(nightMode = if (nuit) NightMode.NIGHT else NightMode.NOTNIGHT, softButtons = false),
+        maxPercentDifference = 100.0,
+        showSystemUi = false,
+    )
+    private val cl = javaClass.classLoader!!
+    val wri by lazy { Api.parseFeatures(cl.getResource("bbox.json")!!.readText(), true) }
+    val osm by lazy { Api.parseOsm(cl.getResource("overpass_liege.json")!!.readText()) }
+    val pos = Location("gps").apply { latitude = 45.345; longitude = 6.64; altitude = 1850.0; accuracy = 6f }
+    val proches by lazy {
+        // points d'eau OSM ramenés autour du refuge pour l'aperçu
+        val eaux = osm.filter { it.categorie == Categorie.EAU || it.categorie == Categorie.CIMETIERE }.take(4).mapIndexed { i, p ->
+            p.copy(lat = 45.342 + i * 0.004, lon = 6.635 + i * 0.006)
+        }
+        (wri + eaux).sortedBy { info.rando.refuges.util.Geo.distance(pos.latitude, pos.longitude, it.lat, it.lon) }
+    }
+    val meteo = Meteo(-2.9, 8.0, 16.2, 3, 1960.0, listOf(
+        MeteoJour("2026-12-19", 3, -6.0, -1.0, 0.0, 0.0, 22.0, "08:31", "16:58"),
+        MeteoJour("2026-12-20", 71, -8.0, -3.0, 0.0, 12.0, 41.0, "08:31", "16:59"),
+        MeteoJour("2026-12-21", 1, -9.0, -2.0, 0.0, 0.0, 18.0, "08:32", "16:59"),
+        MeteoJour("2026-12-22", 0, -7.0, 1.0, 0.0, 0.0, 12.0, "08:32", "17:00"),
+        MeteoJour("2026-12-23", 61, -3.0, 2.0, 6.4, 0.0, 30.0, "08:33", "17:00"),
+    ))
+    val commentaires = listOf(
+        Commentaire(1, "2026-04-18 14:52:11", "Stéphanie", "Nous avons passé une nuit au refuge. Refuge en excellent état, propre. 2 grosses bouteilles de gaz, couverts, ustensiles, 16 couvertures, 8 lits.", null, null),
+        Commentaire(2, "2026-03-02 18:31:22", "Marc", "Il faut bien prendre de quoi démarrer un feu (papier, petit bois).", null, null),
+    )
+
+    fun ecran(c: @Composable () -> Unit) = paparazzi.snapshot { TakuTheme { Surface(color = MaterialTheme.colorScheme.background) { c() } } }
+
+    @Test fun autour() = ecran { ProchesContenu(pos, null, proches, false, 5.0, true, "💧 36 points OSM", {}, {}, {}, {}) }
+
+    @Test fun fiche() = ecran {
+        FicheContenu(Fiche(point = wri.first { it.id == 10207 }, chargement = false, commentaires = commentaires, meteo = meteo),
+            favori = true, pos = pos, boussole = null, {}, {}, {}, {}, {}, {}, {})
+    }
+
+    @Test fun securite() = ecran { SecuriteContenu(pos, 78, {}, {}, {}, {}) }
+
+    @Test fun carte() = ecran {
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFE8EBD9), Color(0xFFD5DCC2), Color(0xFFC9D2B4))))) {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
+                    Row(Modifier.fillMaxWidth().padding(16.dp)) { Ico(R.drawable.ic_lu_search); Spacer(Modifier.width(12.dp)); Text("Rechercher un refuge, un lieu…", color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.weight(1f)); Ico(R.drawable.ic_lu_layers) }
+                }
+                FiltresRapides(Categorie.entries.toSet() - Categorie.CIMETIERE - Categorie.PASSAGE) {}
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pilule(null, "36 points OSM") }
+            }
+            Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(12.dp)) {
+                val s = wri.first { it.id == 10207 }
+                CarteResume {
+                    androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        Pastille(s, 52.dp); Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) { Text(s.nom, style = MaterialTheme.typography.titleMedium); Text("Cabane non gardée", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                        DistanceFleche(pos, s.lat, s.lon, s.alt, null)
+                    }
+                    FaitsPoint(s)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button({}, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) { Ico(R.drawable.ic_lu_info, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Voir la fiche") }
+                        OutlinedButton({}, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) { Ico(R.drawable.ic_lu_navigation_2, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Y aller") }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test fun widget() {
+        val ctx = paparazzi.context
+        val racine = FrameLayout(ctx).apply { setBackgroundColor(0xFF5E7A8C.toInt()); setPadding(40, 40, 40, 40) }
+        val v = LayoutInflater.from(ctx).inflate(R.layout.widget_taku, racine, false)
+        v.layoutParams = FrameLayout.LayoutParams((340 * ctx.resources.displayMetrics.density).toInt(), (180 * ctx.resources.displayMetrics.density).toInt())
+        // mêmes rendus que le vrai widget
+        v.findViewById<android.widget.ImageView>(R.id.w_icone_abri).setImageBitmap(info.rando.refuges.TakuWidget.pastille(ctx, 0xFFC0582B.toInt(), R.drawable.ic_lu_tent))
+        v.findViewById<android.widget.ImageView>(R.id.w_icone_eau).setImageBitmap(info.rando.refuges.TakuWidget.pastille(ctx, 0xFF1565C0.toInt(), R.drawable.ic_lu_droplet))
+        racine.addView(v)
+        paparazzi.snapshot(racine)
+    }
+
+    @Test fun marqueurs() {
+        val ctx = paparazzi.context
+        val ligne = android.widget.LinearLayout(ctx).apply { setBackgroundColor(0xFFE8EBD9.toInt()); setPadding(30, 30, 30, 30) }
+        listOf(wri[0], osm.first { it.categorie == Categorie.EAU }, osm.first { it.categorie == Categorie.CIMETIERE }).forEach { p ->
+            ligne.addView(android.widget.ImageView(ctx).apply { setImageDrawable(IconesCarte.pour(ctx, p)); setPadding(12, 0, 12, 0) })
+        }
+        Categorie.entries.forEach { c ->
+            ligne.addView(android.widget.ImageView(ctx).apply { setImageDrawable(IconesCarte.epingle(ctx, c.couleur.hashCode().let { c.couleur.value.shr(32).toInt() }, c.icone())); setPadding(6, 0, 6, 0) })
+        }
+        paparazzi.snapshot(ligne)
+    }
+
+    @Test fun icone() {
+        val ctx = paparazzi.context
+        val f = FrameLayout(ctx).apply { setBackgroundColor(0xFF607D8B.toInt()); setPadding(60, 60, 60, 60) }
+        val taille = (108 * ctx.resources.displayMetrics.density).toInt()
+        val masque = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL }
+        val icone = android.widget.FrameLayout(ctx).apply {
+            background = ctx.getDrawable(R.drawable.ic_launcher_background)
+            foreground = ctx.getDrawable(R.drawable.ic_launcher_foreground)
+            clipToOutline = true; outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        }
+        f.addView(icone, FrameLayout.LayoutParams(taille, taille))
+        paparazzi.snapshot(f)
+    }
+}
+
+class ApercuClair : Base(false)
+class ApercuSombre : Base(true)

@@ -1,0 +1,58 @@
+# Kataphygiotaku — application Android de randonnée
+
+Application de randonnée basée sur l'API officielle de **refuges.info** (données CC BY-SA),
+complétée par OpenStreetMap, Open-Meteo, IGN et swisstopo.
+
+## Installer
+**Avec mises à jour automatiques (recommandé)** : installer [Obtainium](https://github.com/ImranR98/Obtainium/releases),
+puis « Ajouter une app » avec l'adresse de ce dépôt GitHub. Obtainium prévient à chaque nouvelle version.
+
+**Manuellement** : télécharger le fichier `.apk` de la dernière version dans
+[Releases](../../releases/latest), l'ouvrir sur le téléphone et autoriser « installer des applications inconnues ».
+L'application vérifie aussi elle-même une fois par jour si une nouvelle version est publiée.
+
+Android 8.0 minimum.
+
+## Fonctionnalités
+- **Carte** : refuges gardés, cabanes non gardées, gîtes, abris, points d'eau, passages délicats, bâtiments ;
+  fonds OpenTopoMap, IGN Plan, IGN Photos, SwissTopo, OSM, satellite ; surcouche pentes > 30° (IGN) ;
+  contours des massifs ; points d'eau OpenStreetMap partout dans le monde (fontaines, robinets, sources,
+  recharges de gourde dans les commerces, toilettes avec eau potable, cimetières, eau non potable signalée) ; recherche de refuges et de lieux ;
+  appui long = coordonnées et distance d'un point.
+- **À proximité** : points triés par distance depuis le GPS (2 à 20 km), flèche de direction (boussole),
+  dénivelé à faire, filtre « eau à proximité ».
+- **Fiche** : état, places, équipements (eau, poêle, couvertures, bois…), remarques, accès,
+  commentaires et photos, coordonnées WGS84/DMS/UTM, météo à 5 jours à l'altitude du point
+  (isotherme 0 °C, rafales, neige), lever/coucher du soleil, navigation, partage, export GPX.
+- **Traces GPX** : import (bouton ou « ouvrir avec » depuis un fichier), affichage sur la carte, distance, D+/D-,
+  profil altimétrique, temps de marche estimé, « suis-je sur la trace ? », refuges et points d'eau le long
+  du parcours (avec le km). **Suppression** d'une trace avec la corbeille (le fichier d'origine n'est pas touché).
+- **Favoris & hors ligne** : favoris consultables sans réseau, téléchargement des points d'une zone
+  ou d'un massif entier, téléchargement de la carte d'une zone (IGN/SwissTopo), export GPX.
+- **Sécurité** : appel 112, position à dicter/envoyer par SMS, coucher du soleil, batterie,
+  numéros utiles, bulletins avalanche, signaux de détresse.
+
+- **Widget d'accueil** (4×2, redimensionnable) : abri et point d'eau les plus proches avec distance et direction,
+  heure du coucher du soleil, bouton d'actualisation ; un appui ouvre la fiche du point. Mise à jour toutes les 30 min.
+
+## Design
+Palette SiteV26, domaine « Création, loisirs et voyages » (chartreuse), accent rando **#3F5813** (clair) / **#92CD2D** (sombre),
+teinte #E9EFD8, fonds #F3F4EF / #070809. Police Inter, icônes Lucide (ISC), rayons 6/8 px. Thème clair et sombre.
+Aperçus d'écrans (Paparazzi, sans émulateur) : `./gradlew recordPaparazziDebug` → `app/src/test/snapshots/images/`.
+
+## Publier une nouvelle version
+1. Augmenter `versionCode` et `versionName` dans `app/build.gradle.kts` (ex. `3` / `"1.2"`).
+2. `git commit -am "Version 1.2" && git tag v1.2 && git push && git push --tags`
+3. GitHub Actions compile, signe et crée la Release `v1.2` avec l'APK.
+
+Secrets du dépôt nécessaires (Settings → Secrets and variables → Actions) :
+`KEYSTORE_BASE64` (le fichier `.jks` encodé en base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+La clé de signature n'est jamais versionnée : la perdre empêche toute mise à jour des installations existantes.
+
+## Compiler
+JDK 17+ et Android SDK 35 : `./gradlew assembleRelease` (signé avec `keystore.properties` s'il existe, sinon avec la clé de debug) (APK dans `app/build/outputs/apk/release/`).
+
+## Sources de données
+- https://www.refuges.info/api (bbox, point, commentaires, polygones, massif)
+- Overpass API (OpenStreetMap), Nominatim (recherche de lieux)
+- Open-Meteo (météo), Géoplateforme IGN, swisstopo, OpenTopoMap, Esri

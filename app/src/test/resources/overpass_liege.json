@@ -1,0 +1,1017 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API via overpass-rust v.0.3.6",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-19T04:22:04Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+
+{
+  "type": "node",
+  "id": 616059547,
+  "lat": 50.6192486,
+  "lon": 5.5642341,
+  "tags": {
+    "amenity": "shelter",
+    "note": "The bus_stop don't exists anymore but the shelter is always there...",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 779000056,
+  "lat": 50.6484524,
+  "lon": 5.5844960,
+  "tags": {
+    "amenity": "shelter",
+    "note": "The bus_stop don't exists anymore but the shelter is always there...",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 1356110980,
+  "lat": 50.6505054,
+  "lon": 5.5915483,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "fountain": "drinking",
+    "name": "Borne à boire - Vieille montagne",
+    "note": "Horaire En service de mi-avril à octobre sur demande via un bouton pressoir",
+    "operator": "Ville de Liège",
+    "panoramax": "b33e2a31-3d19-403c-aed9-c4628319c064"
+  }
+},
+{
+  "type": "node",
+  "id": 1408543385,
+  "lat": 50.6482059,
+  "lon": 5.5854514,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "check_date": "2023-06-24",
+    "fee": "no",
+    "fountain": "bottle_refill",
+    "name": "Borne à boire - Saint-Léonard",
+    "note": "Horaire En service de mi-avril à octobre sur demande via un bouton pressoir",
+    "operator": "Ville de Liège",
+    "panoramax": "5def3653-6e76-40d0-90f0-d5990dc5fcdc",
+    "source": "local_knowledge;opendata.liege.be;survey"
+  }
+},
+{
+  "type": "node",
+  "id": 1935021812,
+  "lat": 50.6221062,
+  "lon": 5.5611943,
+  "tags": {
+    "amenity": "drinking_water",
+    "check_date": "2022-07-17"
+  }
+},
+{
+  "type": "node",
+  "id": 2285947819,
+  "lat": 50.6180847,
+  "lon": 5.5600532,
+  "tags": {
+    "amenity": "shelter",
+    "note": "The bus_stop don't exists anymore but the shelter is always there...",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 2285973510,
+  "lat": 50.6212994,
+  "lon": 5.5599695,
+  "tags": {
+    "amenity": "shelter",
+    "note": "The bus_stop don't exists anymore but the shelter is always there...",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 2285973535,
+  "lat": 50.6233737,
+  "lon": 5.5588912,
+  "tags": {
+    "amenity": "shelter",
+    "note": "The bus_stop don't exists anymore but the shelter is always there...",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 2287733978,
+  "lat": 50.6382546,
+  "lon": 5.5436378,
+  "tags": {
+    "amenity": "shelter",
+    "note": "The bus_stop don't exists anymore but the shelter is always there...",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 2289435388,
+  "lat": 50.6233955,
+  "lon": 5.5730688,
+  "tags": {
+    "amenity": "shelter",
+    "name": "Rue des rivageois",
+    "note": "The bus_stop don't exists anymore but the shelter is always there...",
+    "operator": "TEC",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 2317578247,
+  "lat": 50.6525885,
+  "lon": 5.5893505,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "name": "Borne à boire - Vivegnis",
+    "note": "Horaire En service de mi-avril à octobre sur demande via un bouton pressoir",
+    "operator": "Ville de Liège",
+    "panoramax": "d8c295f9-d716-4d25-9345-db2c34777246"
+  }
+},
+{
+  "type": "node",
+  "id": 3035630671,
+  "lat": 50.6448542,
+  "lon": 5.5753405,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 3725824029,
+  "lat": 50.6024280,
+  "lon": 5.5794279,
+  "tags": {
+    "drinking_water": "no",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 4019749189,
+  "lat": 50.6407866,
+  "lon": 5.5579038,
+  "tags": {
+    "amenity": "drinking_water",
+    "drinking_water": "yes",
+    "name": "Fontaine Jacques Izoard",
+    "panoramax": "ce724513-dac1-4f21-bab4-5cd15677782d"
+  }
+},
+{
+  "type": "node",
+  "id": 6165338838,
+  "lat": 50.6444910,
+  "lon": 5.5775368,
+  "tags": {
+    "amenity": "fountain",
+    "drinking_water": "yes",
+    "fee": "no",
+    "fountain": "water_tap",
+    "name": "Fontaine Montefiore - Neuvice",
+    "note": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "opening_hours": "24/7",
+    "panoramax": "83edba73-cddd-4d4f-ae24-0999d6f14da1",
+    "source": "https://opendata.liege.be/explore/dataset/points-eau-potable/map/?location=21,50.6445,5.57756&basemap=jawg.streets"
+  }
+},
+{
+  "type": "node",
+  "id": 6165341531,
+  "lat": 50.6438930,
+  "lon": 5.5595792,
+  "tags": {
+    "amenity": "drinking_water",
+    "fixme": "position",
+    "source": "https://opendata.liege.be/explore/dataset/points-eau-potable/map/?location=18,50.64413,5.56046&basemap=jawg.streets"
+  }
+},
+{
+  "type": "node",
+  "id": 6732945023,
+  "lat": 50.6449718,
+  "lon": 5.5750854,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 7101138831,
+  "lat": 50.6453695,
+  "lon": 5.5729822,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 7392267954,
+  "lat": 50.6296178,
+  "lon": 5.5923911,
+  "tags": {
+    "amenity": "shelter",
+    "name": "Grotte du casino",
+    "shelter_type": "rock_shelter",
+    "source": "https://www.liege.be/fr/vie-communale/services-communaux/environnement/parcs-et-espaces-verts-accessibles-au-public/telechargements/entree-libre-parc-de-la-chartreuse.pdf",
+    "start_date": "1837"
+  }
+},
+{
+  "type": "node",
+  "id": 7589503239,
+  "lat": 50.6704629,
+  "lon": 5.5917986,
+  "tags": {
+    "intermittent": "no",
+    "name": "Ås Fontinnes",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 7924762061,
+  "lat": 50.6753837,
+  "lon": 5.5937112,
+  "tags": {
+    "name": "Source pétrifiante",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 7924841458,
+  "lat": 50.6733508,
+  "lon": 5.5878716,
+  "tags": {
+    "name": "Le Rida",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 7924841468,
+  "lat": 50.6784037,
+  "lon": 5.5934736,
+  "tags": {
+    "name": "Haren",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 7924841469,
+  "lat": 50.6805315,
+  "lon": 5.5926807,
+  "tags": {
+    "name": "Haren",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 7924849431,
+  "lat": 50.6682119,
+  "lon": 5.5929281,
+  "tags": {
+    "name": "Font'nale",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 7924849432,
+  "lat": 50.6640255,
+  "lon": 5.5881763,
+  "tags": {
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 7924849433,
+  "lat": 50.6604141,
+  "lon": 5.5759177,
+  "tags": {
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 8909009395,
+  "lat": 50.6720435,
+  "lon": 5.5907389,
+  "tags": {
+    "drinking_water": "no",
+    "intermittent": "yes",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 8909009396,
+  "lat": 50.6775220,
+  "lon": 5.5929199,
+  "tags": {
+    "drinking_water": "no",
+    "intermittent": "yes",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 9542778025,
+  "lat": 50.6756632,
+  "lon": 5.5938471,
+  "tags": {
+    "drinking_water": "no",
+    "intermittent": "yes",
+    "name": "Source secondaire du Rida",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 9830799679,
+  "lat": 50.6276439,
+  "lon": 5.5759717,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "description": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "fee": "no",
+    "name": "Borne à boire - Boverie 2",
+    "operator": "Ville de Liège",
+    "panoramax": "88289919-b241-4f77-a8e9-360f81335058",
+    "seasonal": "summer"
+  }
+},
+{
+  "type": "node",
+  "id": 9850350994,
+  "lat": 50.6463938,
+  "lon": 5.5811186,
+  "tags": {
+    "access": "yes",
+    "amenity": "fountain",
+    "drinking_water": "yes",
+    "fee": "no",
+    "name": "Fontaine Montefiore - Foulon",
+    "note": "En service de mi-avril à octobre de 09h à 21h",
+    "opening_hours": "Apr 15-Oct 31 09:00-21:00",
+    "operator": "Ville de Liège"
+  }
+},
+{
+  "type": "node",
+  "id": 9850350995,
+  "lat": 50.6473355,
+  "lon": 5.5741002,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "fee": "no",
+    "name": "Borne à boire - Citadelle",
+    "note": "Horaire En service de mi-avril à octobre sur demande via un bouton pressoir",
+    "operator": "Ville de Liège",
+    "panoramax": "e7ce3642-6bcc-4181-8dd1-e5382d0e57c4"
+  }
+},
+{
+  "type": "node",
+  "id": 9850350996,
+  "lat": 50.6422406,
+  "lon": 5.5791378,
+  "tags": {
+    "amenity": "fountain",
+    "drinking_water": "yes",
+    "fountain": "drinking",
+    "name": "Fontaine Montefiore - de Gaulle",
+    "note": "Horaire En service de mi-avril à octobre de 9h à 21h",
+    "operator": "Ville de Liège"
+  }
+},
+{
+  "type": "node",
+  "id": 9850350997,
+  "lat": 50.6400835,
+  "lon": 5.5828367,
+  "tags": {
+    "amenity": "fountain",
+    "bottle": "no",
+    "drinking_water": "yes",
+    "fee": "no",
+    "fountain": "water_tap",
+    "name": "Fontaine Montefiore - Roture",
+    "note": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "operator": "Ville de Liège",
+    "panoramax": "2606dd6a-5a9d-47ff-ac23-fcbf5e321f6a"
+  }
+},
+{
+  "type": "node",
+  "id": 9850350998,
+  "lat": 50.6289899,
+  "lon": 5.5754649,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "description": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "fee": "no",
+    "man_made": "water_tap",
+    "name": "Borne à boire - Boverie 1",
+    "operator": "Ville de Liège",
+    "panoramax": "392f6df2-cbb5-4e17-96bb-a99bc10fee3b",
+    "seasonal": "summer"
+  }
+},
+{
+  "type": "node",
+  "id": 9850350999,
+  "lat": 50.6212273,
+  "lon": 5.5992165,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "fee": "no",
+    "man_made": "water_tap",
+    "name": "Borne à boire - Albert 1er",
+    "note": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "operator": "Ville de Liège",
+    "panoramax": "07a5b014-3902-4689-821d-f887f769aa3b",
+    "seasonal": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 9850351000,
+  "lat": 50.6286387,
+  "lon": 5.5468543,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "fee": "no",
+    "fountain": "bubbler",
+    "name": "Borne à boire - Cointe (parc canin)",
+    "note": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "operator": "Ville de Liège",
+    "panoramax": "72fc8b19-2e4c-47f6-bbde-f675ce4c3c5e"
+  }
+},
+{
+  "type": "node",
+  "id": 9850351001,
+  "lat": 50.6447720,
+  "lon": 5.5599707,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "fee": "no",
+    "name": "Borne à boire - Sainte-Agathe",
+    "note": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "operator": "Ville de Liège",
+    "panoramax": "0830036a-df2c-4086-a749-de475f1f2d57"
+  }
+},
+{
+  "type": "node",
+  "id": 9850351002,
+  "lat": 50.6458695,
+  "lon": 5.5590768,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "fee": "no",
+    "name": "Borne à boire - Sainte-Marguerite (plaine de jeux)",
+    "note": "Horaire En service de mi-avril à octobre de 09h à 21h",
+    "operator": "Ville de Liège",
+    "panoramax": "b1a09b2f-74c3-4cd6-bb77-72703b5f14f8"
+  }
+},
+{
+  "type": "node",
+  "id": 10991276326,
+  "lat": 50.6448494,
+  "lon": 5.5756429,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 11004586916,
+  "lat": 50.6447523,
+  "lon": 5.5906531,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "check_date": "2023-06-24",
+    "cold_water": "no",
+    "covered": "no",
+    "fee": "no",
+    "hot_water": "no",
+    "iced_water": "no",
+    "man_made": "water_tap",
+    "opening_hours": "24/7",
+    "operator": "Ville de Liège",
+    "panoramax": "9b20199f-8af0-404a-8477-909ad1bb9bb5",
+    "room_temperature_water": "yes",
+    "warm_water": "no",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11012573205,
+  "lat": 50.6452656,
+  "lon": 5.5730662,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 11012573211,
+  "lat": 50.6451117,
+  "lon": 5.5728548,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 11012573212,
+  "lat": 50.6450713,
+  "lon": 5.5728789,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 11012573213,
+  "lat": 50.6451715,
+  "lon": 5.5731261,
+  "tags": {
+    "amenity": "shelter",
+    "shelter_type": "public_transport"
+  }
+},
+{
+  "type": "node",
+  "id": 11469918884,
+  "lat": 50.6439373,
+  "lon": 5.5875093,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "fee": "no",
+    "man_made": "water_tap",
+    "name": "Borne à boire - Boulevard de la Constitution",
+    "note": "Horaire : en service de mi-avril à octobre de 09h à 21h.",
+    "operator": "Ville de Liège",
+    "panoramax": "4b8f7dbc-af51-4ae8-bb60-67249b886197",
+    "seasonal": "spring;summer;autumn",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 11483500092,
+  "lat": 50.6244392,
+  "lon": 5.5660215,
+  "tags": {
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "fee": "no",
+    "fountain": "bottle_refill",
+    "indoor": "yes",
+    "opening_hours": "24/7",
+    "operator": "NMBS/SNCB",
+    "panoramax": "9bb6df7f-b5d8-4ece-bb3e-43c6532840ec",
+    "wheelchair": "yes"
+  }
+},
+{
+  "type": "node",
+  "id": 12083364402,
+  "lat": 50.6164654,
+  "lon": 5.5750881,
+  "tags": {
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "fee": "no",
+    "man_made": "water_tap",
+    "opening_hours": "24/7",
+    "panoramax": "2718f581-cbda-4411-aa3a-b0bbbd2b3b7a",
+    "seasonal": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 12099427533,
+  "lat": 50.6343100,
+  "lon": 5.5622028,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "check_date": "2025-05-12",
+    "fee": "no",
+    "man_made": "water_tap",
+    "manufacturer": "ubidermis",
+    "manufacturer:website": "https://www.urbidermis.com/fr/mobilier-urbain/atlantida/",
+    "operator": "Ville de Liège",
+    "operator:wikidata": "Q3992"
+  }
+},
+{
+  "type": "node",
+  "id": 12103974632,
+  "lat": 50.6511045,
+  "lon": 5.5384880,
+  "tags": {
+    "intermittent": "no",
+    "name": "Source principale de la Légia",
+    "natural": "spring"
+  }
+},
+{
+  "type": "node",
+  "id": 12814178389,
+  "lat": 50.6341491,
+  "lon": 5.5622350,
+  "tags": {
+    "access": "yes",
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "check_date": "2025-05-12",
+    "fee": "no",
+    "fountain": "water_tap",
+    "man_made": "water_tap",
+    "manufacturer": "ubidermis",
+    "manufacturer:website": "https://www.urbidermis.com/fr/mobilier-urbain/atlantida/",
+    "operator": "Ville de Liège",
+    "operator:wikidata": "Q3992",
+    "panoramax": "a194c1aa-842b-409e-9bfd-4977aef7cb96"
+  }
+},
+{
+  "type": "node",
+  "id": 12951533749,
+  "lat": 50.6413644,
+  "lon": 5.5757426,
+  "tags": {
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "cold_water": "yes",
+    "fee": "no",
+    "fountain": "bottle_refill;water_tap",
+    "hot_water": "no",
+    "iced_water": "no",
+    "indoor": "yes",
+    "opening_hours": "PH off",
+    "room_temperature_water": "no",
+    "seasonal": "no",
+    "warm_water": "no"
+  }
+},
+{
+  "type": "node",
+  "id": 13874687958,
+  "lat": 50.6224460,
+  "lon": 5.5413119,
+  "tags": {
+    "amenity": "drinking_water",
+    "bottle": "yes",
+    "fee": "no",
+    "fountain": "water_tap",
+    "opening_hours": "24/7",
+    "panoramax": "ae2548e5-a5d3-4d59-950b-694c4d7eaaea"
+  }
+},
+{
+  "type": "node",
+  "id": 13912221875,
+  "lat": 50.6343684,
+  "lon": 5.5849102,
+  "tags": {
+    "amenity": "drinking_water",
+    "man_made": "water_tap"
+  }
+},
+{
+  "type": "node",
+  "id": 13978039055,
+  "lat": 50.6206825,
+  "lon": 5.5619216,
+  "tags": {
+    "man_made": "water_tap"
+  }
+},
+{
+  "type": "node",
+  "id": 14359352540,
+  "lat": 50.6175610,
+  "lon": 5.5424432,
+  "tags": {
+    "amenity": "shelter",
+    "panoramax": "b4274376-6425-42ca-9b6c-ef081c5dfc9f",
+    "shelter_type": "field_shelter"
+  }
+},
+{
+  "type": "way",
+  "id": 8105262,
+  "center": {
+    "lat": 50.6600714,
+    "lon": 5.5380795
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière d'Ans"
+  }
+},
+{
+  "type": "way",
+  "id": 8105270,
+  "center": {
+    "lat": 50.6648039,
+    "lon": 5.5742173
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Sainte-Walburge",
+    "website": "https://www.liege.be/fr/annuaire/administration-communale/departement-des-affaires-citoyennes/service-des-deces-et-sepultures/cimetieres-du-secteur-de-sainte-walburge/cimetiere-de-sainte-walburge",
+    "wikidata": "Q2972559"
+  }
+},
+{
+  "type": "way",
+  "id": 8119642,
+  "center": {
+    "lat": 50.6168263,
+    "lon": 5.5542895
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière communal de Sclessin"
+  }
+},
+{
+  "type": "way",
+  "id": 8760006,
+  "center": {
+    "lat": 50.6774981,
+    "lon": 5.5861177
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Vottem",
+    "phone": "+32 4 256 88 80",
+    "website": "https://www.herstal.be/"
+  }
+},
+{
+  "type": "way",
+  "id": 9387236,
+  "center": {
+    "lat": 50.6566866,
+    "lon": 5.5232503
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière d'Ans"
+  }
+},
+{
+  "type": "way",
+  "id": 9640179,
+  "center": {
+    "lat": 50.6411692,
+    "lon": 5.5225494
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Montegnée"
+  }
+},
+{
+  "type": "way",
+  "id": 10556933,
+  "center": {
+    "lat": 50.6359378,
+    "lon": 5.5348496
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Saint-Nicolas 1"
+  }
+},
+{
+  "type": "way",
+  "id": 10557990,
+  "center": {
+    "lat": 50.6223651,
+    "lon": 5.5284867
+  },
+  "tags": {
+    "landuse": "cemetery"
+  }
+},
+{
+  "type": "way",
+  "id": 10699281,
+  "center": {
+    "lat": 50.6844456,
+    "lon": 5.5522985
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Rocourt-Pairoux",
+    "website": "https://www.liege.be/fr/annuaire/administration-communale/departement-des-affaires-citoyennes/service-des-deces-et-sepultures/cimetieres-du-secteur-de-sainte-walburge/cimetiere-de-rocourt-pairoux"
+  }
+},
+{
+  "type": "way",
+  "id": 43199675,
+  "center": {
+    "lat": 50.6882378,
+    "lon": 5.5692340
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Liers",
+    "phone": "+32 4 256 88 80",
+    "website": "https://www.herstal.be/"
+  }
+},
+{
+  "type": "way",
+  "id": 85563011,
+  "center": {
+    "lat": 50.6487501,
+    "lon": 5.5130673
+  },
+  "tags": {
+    "alt_name": "Cimetière de Saint-Nicolas",
+    "landuse": "cemetery",
+    "name": "Cimetière de Bonne-Fortune",
+    "operator": "Saint-Nicolas"
+  }
+},
+{
+  "type": "way",
+  "id": 100436561,
+  "center": {
+    "lat": 50.6064533,
+    "lon": 5.5902226
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière d'Angleur-Sarts",
+    "website": "https://www.liege.be/fr/annuaire/administration-communale/departement-des-affaires-citoyennes/service-des-deces-et-sepultures/cimetieres-du-secteur-de-sainte-walburge/cimetiere-dangleur-sarts"
+  }
+},
+{
+  "type": "way",
+  "id": 100667367,
+  "center": {
+    "lat": 50.6230410,
+    "lon": 5.5262880
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Tilleur"
+  }
+},
+{
+  "type": "way",
+  "id": 104566556,
+  "center": {
+    "lat": 50.6742517,
+    "lon": 5.5089457
+  },
+  "tags": {
+    "landuse": "cemetery"
+  }
+},
+{
+  "type": "way",
+  "id": 105622966,
+  "center": {
+    "lat": 50.6304202,
+    "lon": 5.5465612
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Saint-Gilles"
+  }
+},
+{
+  "type": "way",
+  "id": 121377721,
+  "center": {
+    "lat": 50.6865048,
+    "lon": 5.5552102
+  },
+  "tags": {
+    "landuse": "cemetery"
+  }
+},
+{
+  "type": "way",
+  "id": 122769156,
+  "center": {
+    "lat": 50.6464947,
+    "lon": 5.5433647
+  },
+  "tags": {
+    "landuse": "cemetery"
+  }
+},
+{
+  "type": "way",
+  "id": 186474171,
+  "center": {
+    "lat": 50.6900700,
+    "lon": 5.5857117
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Cimetière de Milmort",
+    "phone": "+32 4 256 88 80",
+    "website": "https://www.herstal.be/"
+  }
+},
+{
+  "type": "way",
+  "id": 450356686,
+  "center": {
+    "lat": 50.6931449,
+    "lon": 5.5638630
+  },
+  "tags": {
+    "amenity": "grave_yard",
+    "phone": "+32 4 256 88 80",
+    "website": "https://www.herstal.be/"
+  }
+},
+{
+  "type": "way",
+  "id": 549694450,
+  "center": {
+    "lat": 50.6533997,
+    "lon": 5.5787121
+  },
+  "tags": {
+    "landuse": "cemetery",
+    "name": "Enclos national des fusillés de la citadelle de Liège",
+    "operator": "Armée belge",
+    "wikidata": "Q3053799",
+    "wikimedia_commons": "Category:Enclos des fusillés (Liège)"
+  }
+},
+{
+  "type": "way",
+  "id": 841376341,
+  "center": {
+    "lat": 50.6647394,
+    "lon": 5.5704111
+  },
+  "tags": {
+    "animal": "cemetery",
+    "landuse": "cemetery",
+    "name": "Cimetière Animalier de Liège"
+  }
+}
+
+  ]
+}

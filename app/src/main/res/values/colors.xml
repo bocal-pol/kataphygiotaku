@@ -1,0 +1,15 @@
+<resources>
+    <!-- SiteV26 · accent Ultreiataku (rando) -->
+    <color name="accent">#3F5813</color>
+    <color name="accent_vif">#92CD2D</color>
+    <color name="teinte">#E9EFD8</color>
+    <color name="fond">#F3F4EF</color>
+    <color name="carte">#FFFFFF</color>
+    <color name="encre">#15171B</color>
+    <color name="encre_secondaire">#6B7280</color>
+    <color name="w_fond_haut">#3F5813</color>
+    <color name="w_fond_bas">#2B3D0C</color>
+    <color name="w_texte">#FFFFFF</color>
+    <color name="w_texte_doux">#D9E6BF</color>
+    <color name="w_ligne">#1AFFFFFF</color>
+</resources>
