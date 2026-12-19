@@ -5,7 +5,7 @@ name: Publication
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    tags: ["v*", "V*"]
   workflow_dispatch:
 
 permissions:
@@ -28,10 +28,15 @@ jobs:
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::notice::Secrets de signature absents : publication ignorée."
             echo "publier=false" >> "$GITHUB_OUTPUT"
-          elif gh release view "v$VN" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::notice::La version v$VN est déjà publiée."
-            echo "publier=false" >> "$GITHUB_OUTPUT"
           else
+            # Release existante pour cette version (v1.2 ou V1.2) ?
+            TAG=$(gh release list -R "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq ".[].tagName | select(ascii_downcase == \"v$VN\")" | head -1)
+            echo "tag=${TAG:-v$VN}" >> "$GITHUB_OUTPUT"
+            if [ -n "$TAG" ] && gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -q '\.apk$'; then
+              echo "::notice::La version $TAG est déjà publiée avec son APK."
+              echo "publier=false" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "existe=${TAG:+true}" >> "$GITHUB_OUTPUT"
             echo "publier=true" >> "$GITHUB_OUTPUT"
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/cle.jks"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/cle.jks" >> "$GITHUB_ENV"
@@ -68,9 +73,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VN: ${{ steps.version.outputs.vn }}
+          TAG: ${{ steps.version.outputs.tag }}
         run: |
           NOTES="fastlane/metadata/android/fr-FR/changelogs/$(grep -oP 'versionCode = \K[0-9]+' app/build.gradle.kts).txt"
           [ -f "$NOTES" ] || NOTES=/dev/null
           { cat "$NOTES"; echo; echo "**Installation** : télécharger le fichier .apk ci-dessous sur le téléphone et l'ouvrir."
             echo "Mises à jour automatiques : [Obtainium](https://github.com/ImranR98/Obtainium) avec l'adresse de ce dépôt."; } > notes.md
-          gh release create "v$VN" "Kataphygiotaku-$VN.apk" --target "$GITHUB_SHA" --title "Kataphygiotaku $VN" --notes-file notes.md
+          if [ "${{ steps.version.outputs.existe }}" = "true" ]; then
+            gh release upload "$TAG" "Kataphygiotaku-$VN.apk" --clobber
+            gh release edit "$TAG" --title "Kataphygiotaku $VN" --notes-file notes.md
+          else
+            gh release create "$TAG" "Kataphygiotaku-$VN.apk" --target "$GITHUB_SHA" --title "Kataphygiotaku $VN" --notes-file notes.md
+          fi
