@@ -47,6 +47,8 @@ Aperçus d'écrans (Paparazzi, sans émulateur) : `./gradlew recordPaparazziGith
 
 Secrets du dépôt nécessaires (Settings → Secrets and variables → Actions) :
 `KEYSTORE_BASE64` (le fichier `.jks` encodé en base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`.
+Sans ces secrets, le workflow ne fait rien : publier alors à la main depuis un poste qui a `keystore.properties` :
+`./gradlew assembleGithubRelease && gh release create v1.2 app/build/outputs/apk/github/release/app-github-release.apk#Kataphygiotaku-1.2.apk`.
 La clé de signature n'est jamais versionnée : la perdre empêche toute mise à jour des installations existantes.
 
 ## Compiler
