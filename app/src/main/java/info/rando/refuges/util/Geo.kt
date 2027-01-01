@@ -171,6 +171,38 @@ object Geo {
         return tous.map { (i, n) -> Station(n, i, cumul[i] / 1000, pts[i].ele, pts[i].lat, pts[i].lon) }
     }
 
+    /**
+     * Propose des points d'étape tous les [etapeM] mètres environ, pris parmi les [lieux] (ele = importance,
+     * 0 ville … 3 hameau) : autour de chaque kilomètre visé (± 35 %), le meilleur compromis proximité / importance.
+     */
+    fun proposerEtapes(pts: List<TracePt>, lieux: List<TracePt>, etapeM: Double): List<TracePt> {
+        if (pts.size < 2 || lieux.isEmpty()) return emptyList()
+        // trace échantillonnée (~200 m) pour projeter rapidement les lieux
+        val ech = ArrayList<Pair<TracePt, Double>>(); var cumul = 0.0; var dernier = -1e9
+        for (i in pts.indices) {
+            if (i > 0) cumul += distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
+            if (cumul - dernier >= 200 || i == pts.lastIndex) { ech += pts[i] to cumul; dernier = cumul }
+        }
+        val total = cumul
+        val proj = lieux.mapNotNull { l ->
+            var best = Double.MAX_VALUE; var km = 0.0; var sur = ech[0].first
+            for ((p, c) in ech) { val d = distance(l.lat, l.lon, p.lat, p.lon); if (d < best) { best = d; km = c; sur = p } }
+            // le point d'étape est posé sur la trace, au plus près de la localité
+            if (best <= 2000) Triple(l.copy(lat = sur.lat, lon = sur.lon), km, best) else null
+        }
+        val res = mutableListOf<TracePt>()
+        var cible = etapeM; var prec = 0.0
+        while (total - prec > etapeM * 0.5 && cible < total) {
+            val cands = proj.filter { it.second > prec + etapeM * 0.4 && abs(it.second - cible) <= etapeM * 0.35 }
+            // 1 km d'écart vaut 1 point ; une ville plutôt qu'un hameau vaut 9 km (hébergement, ravitaillement)
+            val choix = cands.minByOrNull { abs(it.second - cible) / 1000 + (it.first.ele ?: 3.0) * 3 + it.third / 500 }
+            if (choix == null) { prec = cible; cible += etapeM; continue }
+            res += TracePt(choix.first.lat, choix.first.lon, null, choix.first.nom)
+            prec = choix.second; cible = prec + etapeM
+        }
+        return res
+    }
+
     fun etapes(t: info.rando.refuges.data.Trace, st: List<Station> = stations(t)): List<Etape> {
         val pts = t.points
         return st.zipWithNext { a, b -> Etape(a, b, stats(pts.subList(a.index, b.index + 1))) }

@@ -55,7 +55,7 @@ private data class ClicCarte(val lat: Double, val lon: Double)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Unit) {
+fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Unit, onItineraires: () -> Unit = {}) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("carte", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
@@ -81,6 +81,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
 
     var fond by remember { mutableIntStateOf(prefs.getInt("fond", 0).coerceIn(0, Tuiles.fonds.lastIndex)) }
     var pentes by remember { mutableStateOf(prefs.getBoolean("pentes", false)) }
+    var sentiers by remember { mutableStateOf(prefs.getBoolean("sentiers", true)) }
     var clic by remember { mutableStateOf<ClicCarte?>(null) }
     var massifChoisi by remember { mutableStateOf<Massif?>(null) }
 
@@ -92,6 +93,11 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
     val dossierEnreg = remember { FolderOverlay() }
     val couchePentes = remember {
         TilesOverlay(MapTileProviderBasic(ctx.applicationContext, Tuiles.pentes), ctx.applicationContext).apply {
+            loadingBackgroundColor = AColor.TRANSPARENT; loadingLineColor = AColor.TRANSPARENT
+        }
+    }
+    val coucheSentiers = remember {
+        TilesOverlay(MapTileProviderBasic(ctx.applicationContext, Tuiles.sentiers), ctx.applicationContext).apply {
             loadingBackgroundColor = AColor.TRANSPARENT; loadingLineColor = AColor.TRANSPARENT
         }
     }
@@ -163,6 +169,13 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         carte.overlays.remove(couchePentes)
         if (pentes) carte.overlays.add(1, couchePentes)
         prefs.edit().putBoolean("pentes", pentes).apply()
+        carte.invalidate()
+    }
+    LaunchedEffect(sentiers) {
+        carte.overlays.remove(coucheSentiers)
+        // au-dessus du fond (et des pentes), sous les traces et les points
+        if (sentiers) carte.overlays.add(if (carte.overlays.contains(couchePentes)) 2 else 1, coucheSentiers)
+        prefs.edit().putBoolean("sentiers", sentiers).apply()
         carte.invalidate()
     }
     LaunchedEffect(coucheOsm) { signalerZone() }
@@ -343,8 +356,13 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
                             Ico(R.drawable.ic_lu_navigation_2, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Y aller")
                         }
                     }
-                    TextButton({ vm.definirDepart(cc.lat, cc.lon); clic = null }, contentPadding = PaddingValues(0.dp)) {
-                        Ico(R.drawable.ic_lu_flag, taille = 16.dp); Spacer(Modifier.width(6.dp)); Text("Définir comme point de départ")
+                    Row {
+                        TextButton({ vm.definirDepart(cc.lat, cc.lon); clic = null }, contentPadding = PaddingValues(end = 12.dp)) {
+                            Ico(R.drawable.ic_lu_flag, taille = 16.dp); Spacer(Modifier.width(6.dp)); Text("Point de départ")
+                        }
+                        TextButton({ vm.itinerairesAutour(cc.lat, cc.lon, "Sentiers passant ici"); clic = null; onItineraires() }, contentPadding = PaddingValues(0.dp)) {
+                            Ico(R.drawable.ic_lu_signpost, taille = 16.dp); Spacer(Modifier.width(6.dp)); Text("Sentiers balisés ici")
+                        }
                     }
                 }
                 mc != null -> CarteResume {
@@ -360,6 +378,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
 
     if (panneau) PanneauCalques(
         vm = vm, fond = fond, onFond = { fond = it }, pentes = pentes, onPentes = { pentes = it },
+        sentiers = sentiers, onSentiers = { sentiers = it }, onItineraires = { panneau = false; onItineraires() },
         onMassifs = { panneau = false; onMassifs() },
         onZone = { val bb = carte.boundingBox; vm.telechargerZone(Bbox(bb.lonWest, bb.latSouth, bb.lonEast, bb.latNorth)) },
         onTuiles = { telechargerTuiles(ctx, carte, Tuiles.fonds[fond].telechargeable, vm) },
@@ -465,6 +484,7 @@ private fun telechargerTuiles(ctx: Context, carte: MapView, autorise: Boolean, v
 @Composable
 private fun PanneauCalques(
     vm: AppViewModel, fond: Int, onFond: (Int) -> Unit, pentes: Boolean, onPentes: (Boolean) -> Unit,
+    sentiers: Boolean, onSentiers: (Boolean) -> Unit, onItineraires: () -> Unit,
     onMassifs: () -> Unit, onZone: () -> Unit, onTuiles: () -> Unit, fermer: () -> Unit,
 ) {
     val filtres by vm.filtres.collectAsStateWithLifecycle()
@@ -493,6 +513,7 @@ private fun PanneauCalques(
                 }
             }
             TitreSection("Couches", R.drawable.ic_lu_layers)
+            LigneInterrupteur("Sentiers balisés", "GR, chemins de Compostelle, sentiers régionaux et locaux (Waymarked Trails)", sentiers, onSentiers)
             LigneInterrupteur("Couche OpenStreetMap", "Eau, cimetières, camping, ravitaillement, DEA, toilettes, gares", coucheOsm) { vm.coucheOsm.value = it }
             LigneInterrupteur("Pentes de plus de 30°", "IGN – utile pour le risque d'avalanche", pentes, onPentes)
             LigneInterrupteur("Contours des massifs", "refuges.info", coucheMassifs) { vm.coucheMassifs.value = it }
@@ -512,6 +533,9 @@ private fun PanneauCalques(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onZone, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) { Text("Points de la zone") }
                 OutlinedButton(onTuiles, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) { Text("Carte de la zone") }
+            }
+            FilledTonalButton(onItineraires, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                Ico(R.drawable.ic_lu_signpost, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Chercher un GR, un chemin de Compostelle…")
             }
             FilledTonalButton(onMassifs, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
                 Ico(R.drawable.ic_lu_mountain, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Parcourir les massifs")

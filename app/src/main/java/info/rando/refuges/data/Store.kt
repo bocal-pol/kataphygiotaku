@@ -58,6 +58,11 @@ class Store(private val dir: File) {
 
     fun nomTrace(id: String): String? = File(dTraces, "$id.nom").takeIf { it.exists() }?.readText()
 
+    /** Réécrit le GPX d'une trace existante (étapes ajoutées, altitudes…). */
+    fun remplacerTrace(id: String, contenu: String) {
+        File(dTraces, "$id.gpx").writeText(contenu)
+    }
+
     fun supprimerTrace(id: String) {
         File(dTraces, "$id.gpx").delete()
         File(dTraces, "$id.nom").delete()

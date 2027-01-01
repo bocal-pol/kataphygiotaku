@@ -1,5 +1,6 @@
 package info.rando.refuges.data
 
+import info.rando.refuges.util.Geo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
@@ -197,6 +198,102 @@ class Api(cacheDir: File, private val dossierHorsLigne: File? = null) {
             }
         }
         throw derniere ?: IOException("Overpass indisponible")
+    }
+
+    // ------------------------------------------------------------ itinéraires balisés, calcul d'itinéraire, altitudes
+
+    private val clientLong = client.newBuilder().readTimeout(200, TimeUnit.SECONDS).callTimeout(240, TimeUnit.SECONDS).build()
+
+    /** Requête Overpass sans cache, essayée sur chaque serveur (les itinéraires longs peuvent prendre une minute). */
+    private suspend fun overpass(q: String): String = withContext(Dispatchers.IO) {
+        var derniere: Exception? = null
+        for (serveur in OVERPASS.sortedByDescending { it == serveurOsm }) {
+            try {
+                // GET (mieux accepté par les serveurs et relais), POST seulement pour les très longues requêtes
+                val req = if (q.length < 6000) Request.Builder().url(serveur.toHttpUrl().newBuilder().addQueryParameter("data", q).build()).build()
+                    else Request.Builder().url(serveur).post(okhttp3.FormBody.Builder().add("data", q).build()).build()
+                var txt = ""
+                for (essai in 0..1) {
+                    val code = clientLong.newCall(req).execute().use { r -> if (r.isSuccessful) { txt = r.body!!.string(); 200 } else r.code }
+                    if (code == 200) break
+                    // serveur saturé : on patiente un peu avant de retenter, puis on passe au suivant
+                    if ((code == 429 || code == 504) && essai == 0) kotlinx.coroutines.delay(4000) else throw IOException("HTTP $code")
+                }
+                if (!txt.trimStart().startsWith("{") || !txt.contains("\"elements\"")) throw IOException("réponse invalide")
+                serveurOsm = serveur
+                return@withContext txt
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                derniere = e
+            }
+        }
+        throw derniere ?: IOException("Overpass indisponible")
+    }
+
+    /** Villes, villages et hameaux à moins de 1,5 km de la trace (nom dans TracePt.nom, importance dans ele : 0 ville … 3 hameau). */
+    suspend fun lieuxLeLong(pts: List<TracePt>): List<TracePt> {
+        val json = overpass(Itineraires.requeteLocalites(pts))
+        val els = JSONObject(json).optJSONArray("elements") ?: return emptyList()
+        return (0 until els.length()).mapNotNull { i ->
+            val e = els.getJSONObject(i); val t = e.optJSONObject("tags") ?: return@mapNotNull null
+            val rang = when (t.optString("place")) { "city" -> 0.0; "town" -> 1.0; "village" -> 2.0; else -> 3.0 }
+            TracePt(e.getDouble("lat"), e.getDouble("lon"), rang, t.optString("name:fr").ifBlank { t.optString("name") })
+        }
+    }
+
+    suspend fun chercherItineraires(q: String): List<Itineraire> = Itineraires.parseListe(overpass(Itineraires.requeteRecherche(q)))
+
+    suspend fun itinerairesAutour(lat: Double, lon: Double, rayonM: Int = 1500): List<Itineraire> =
+        Itineraires.parseListe(overpass(Itineraires.requeteAutour(lat, lon, rayonM)))
+
+    suspend fun traceItineraire(id: Long, nom: String): Trace {
+        val json = overpass(Itineraires.requeteGeometrie(id))
+        return withContext(Dispatchers.Default) { Itineraires.assembler(json, id, nom) }
+    }
+
+    /**
+     * Ajoute les altitudes (modèle de terrain Copernicus via Open-Meteo, 100 points par requête)
+     * aux points qui n'en ont pas. [progres] reçoit (fait, total).
+     */
+    suspend fun ajouterAltitudes(pts: List<TracePt>, pasM: Double = 150.0, progres: (Int, Int) -> Unit = { _, _ -> }): List<TracePt> {
+        if (pts.isEmpty() || pts.all { it.ele != null }) return pts
+        val idx = withContext(Dispatchers.Default) { Itineraires.echantillon(pts, pasM) }
+        val alts = ArrayList<Double?>(idx.size)
+        val lots = idx.chunked(100)
+        lots.forEachIndexed { n, lot ->
+            progres(n, lots.size)
+            val r = runCatching { Itineraires.parseAltitudes(get(Itineraires.urlAltitudes(lot.map { pts[it] }))) }.getOrNull()
+            // service indisponible (quota, réseau) dès le premier lot : inutile d'insister
+            if (n == 0 && (r == null || r.all { it == null })) throw IOException("service d'altitude indisponible")
+            alts += if (r != null && r.size == lot.size) r else List(lot.size) { null }
+            if (lots.size > 5) kotlinx.coroutines.delay(150) // reste poli avec le service gratuit
+        }
+        progres(lots.size, lots.size)
+        return withContext(Dispatchers.Default) { Itineraires.interpoler(pts, idx, alts) }
+    }
+
+    /** Altitudes pour une trace entière (segments et waypoints). */
+    suspend fun ajouterAltitudes(t: Trace, progres: (Int, Int) -> Unit = { _, _ -> }): Trace {
+        val tous = t.points
+        if (tous.isEmpty() || tous.all { it.ele != null }) return t
+        // pas adapté à la longueur : au plus ~60 requêtes (6 000 points) même pour une traversée
+        val long = Geo.stats(tous).distance
+        val pas = maxOf(120.0, long / 6000)
+        val avec = ajouterAltitudes(tous, pas, progres)
+        var k = 0
+        val segs = t.segments.map { s -> s.map { avec[k++] } }
+        return t.copy(segments = segs)
+    }
+
+    /**
+     * Itinéraire à pied entre les points : BRouter (sentiers, profil randonnée, altitudes comprises),
+     * sinon OSRM piéton (OpenStreetMap), sinon null.
+     */
+    suspend fun calculerItineraire(points: List<TracePt>): List<TracePt>? {
+        if (points.size < 2) return points
+        runCatching { return Itineraires.parseBRouter(get(Itineraires.urlBRouter(points))).takeIf { it.size >= 2 } }
+        runCatching { return Itineraires.parseOsrm(get(Itineraires.urlOsrm(points))).takeIf { it.size >= 2 } }
+        return null
     }
 
     suspend fun chercherLieu(q: String): List<Lieu> {

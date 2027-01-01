@@ -1,0 +1,5 @@
+Nouveautés 1.5 :
+• Sentiers balisés sur la carte : GR, chemins de Compostelle, sentiers régionaux et locaux
+• Recherche et import de n'importe quel itinéraire balisé d'Europe (GR 5, Via Mosana, Camino Francés…), avec altitudes
+• « Proposer des étapes » : découpage d'un long itinéraire en étapes de X km, aux villes et villages traversés
+• Créer un parcours à la main : départ, points de passage, arrivée ; aller simple, boucle ou aller-retour ; tracé qui suit les sentiers

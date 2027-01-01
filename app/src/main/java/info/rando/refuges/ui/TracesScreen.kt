@@ -35,10 +35,15 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double, Double) -> Unit) {
+fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double, Double) -> Unit,
+                 onItineraires: () -> Unit = {}, onCreer: () -> Unit = {}) {
     val traces by vm.traces.collectAsStateWithLifecycle()
     val visibles by vm.tracesVisibles.collectAsStateWithLifecycle()
-    var ouverte by remember { mutableStateOf<Trace?>(null) }
+    var ouverteId by remember { mutableStateOf<String?>(null) }
+    // la trace ouverte suit la liste (étapes ou altitudes ajoutées)
+    val ouverte = traces.firstOrNull { it.id == ouverteId }
+    val aOuvrir by vm.traceAOuvrir.collectAsStateWithLifecycle()
+    LaunchedEffect(aOuvrir, traces) { aOuvrir?.let { id -> if (traces.any { it.id == id }) { ouverteId = id; vm.traceAOuvrir.value = null } } }
     var aSupprimer by remember { mutableStateOf<Trace?>(null) }
     val enreg by vm.enregistrement.collectAsStateWithLifecycle()
     val depart by vm.depart.collectAsStateWithLifecycle()
@@ -65,7 +70,7 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
     val lancerImport = { importer.launch(arrayOf("application/gpx+xml", "application/octet-stream", "text/xml", "application/xml", "*/*")) }
 
     ouverte?.let { t ->
-        DetailTrace(vm, t, onFiche, versCarte, retour = { ouverte = null }, supprimer = { aSupprimer = t })
+        DetailTrace(vm, t, onFiche, versCarte, retour = { ouverteId = null }, supprimer = { aSupprimer = t })
     } ?: Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
@@ -92,10 +97,20 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
                     Ico(R.drawable.ic_lu_flag, taille = 16.dp); Spacer(Modifier.width(8.dp)); Text("Mémoriser mon point de départ ici")
                 }
             }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(onItineraires, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)) {
+                        Ico(R.drawable.ic_lu_signpost, taille = 18.dp); Spacer(Modifier.width(6.dp)); Text("GR, Compostelle…", maxLines = 1)
+                    }
+                    FilledTonalButton(onCreer, Modifier.weight(1f), shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 12.dp)) {
+                        Ico(R.drawable.ic_lu_pencil_line, taille = 18.dp); Spacer(Modifier.width(6.dp)); Text("Créer un parcours", maxLines = 1)
+                    }
+                }
+            }
             if (traces.isNotEmpty()) item { TitreSection("Mes traces", R.drawable.ic_lu_route, Modifier.padding(top = 8.dp)) }
             if (traces.isEmpty()) item {
                 EtatVide(R.drawable.ic_lu_route, "Aucune trace importée",
-                    "Importez un fichier GPX (itinéraire préparé, reçu par mail, exporté d'une montre…) pour l'afficher sur la carte, " +
+                    "Importez un fichier GPX, choisissez un sentier balisé ou dessinez votre parcours pour l'afficher sur la carte, " +
                         "voir distance et dénivelé, et trouver refuges et points d'eau le long du parcours.",
                     action = {
                         Button(lancerImport, shape = MaterialTheme.shapes.medium) { Ico(R.drawable.ic_lu_file_up, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Importer un GPX") }
@@ -103,7 +118,7 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
             }
             items(traces, key = { it.id }) { t ->
                 val s = remember(t.id) { Geo.stats(t.points) }
-                Surface(Modifier.fillMaxWidth().clickableSimple { ouverte = t }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+                Surface(Modifier.fillMaxWidth().clickableSimple { ouverteId = t.id }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(40.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
@@ -142,7 +157,7 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
             title = { Text("Supprimer la trace ?") },
             text = { Text("« ${t.nom} » sera retirée de l'application. Le fichier d'origine n'est pas modifié.") },
             confirmButton = {
-                TextButton({ vm.supprimerTrace(t); aSupprimer = null; if (ouverte?.id == t.id) ouverte = null },
+                TextButton({ vm.supprimerTrace(t); aSupprimer = null; if (ouverteId == t.id) ouverteId = null },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Supprimer") }
             },
             dismissButton = { TextButton({ aSupprimer = null }) { Text("Annuler") } },
@@ -219,6 +234,7 @@ private fun DetailTrace(
                     }
                 }
             }
+            item { OutilsTrace(vm, t, etapes.size) }
             if (etapes.size > 1) item {
                 EtapesParcours(etapes) { st -> vm.tracesVisibles.value = vm.tracesVisibles.value + t.id; vm.centrer(st.lat, st.lon, 15.0); versCarte(st.lat, st.lon) }
             }
@@ -435,5 +451,55 @@ private fun LigneStation(st: Geo.Station, prim: androidx.compose.ui.graphics.Col
             Text("km ${km1(st.km)}" + (st.alt?.let { " · ${it.roundToInt()} m" } ?: ""),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+/** Découpage en étapes et altitudes manquantes. */
+@Composable
+private fun OutilsTrace(vm: AppViewModel, t: Trace, nbEtapes: Int) {
+    val travail by vm.travail.collectAsStateWithLifecycle()
+    var decoupe by remember { mutableStateOf(false) }
+    val sansAlt = remember(t) { t.points.isNotEmpty() && t.points.count { it.ele != null } < t.points.size / 2 }
+    val km = remember(t) { Geo.stats(t.points).distance / 1000 }
+    if (!sansAlt && km < 30 && travail == null) return
+    Bloc {
+        travail?.let { w ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp))
+                Text(w, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+        if (sansAlt) {
+            Text("Ce fichier ne contient pas d'altitudes : montée, descente et kilomètre-effort sont faussés.", style = MaterialTheme.typography.bodyMedium)
+            OutlinedButton({ vm.completerAltitudes(t) }, Modifier.fillMaxWidth(), enabled = travail == null, shape = MaterialTheme.shapes.medium) {
+                Ico(R.drawable.ic_lu_mountain, taille = 16.dp); Spacer(Modifier.width(8.dp)); Text("Ajouter les altitudes")
+            }
+        }
+        if (km >= 30) {
+            Text(if (nbEtapes > 1) "Redécouper en étapes de la longueur de votre choix, aux villes et villages traversés."
+                else "Itinéraire de ${km.roundToInt()} km : découpez-le en étapes, arrêt dans une ville ou un village chaque jour.",
+                style = MaterialTheme.typography.bodyMedium)
+            Button({ decoupe = true }, Modifier.fillMaxWidth(), enabled = travail == null, shape = MaterialTheme.shapes.medium) {
+                Ico(R.drawable.ic_lu_milestone, taille = 16.dp); Spacer(Modifier.width(8.dp)); Text("Proposer des étapes")
+            }
+        }
+    }
+    if (decoupe) {
+        var km by remember { mutableDoubleStateOf(22.0) }
+        AlertDialog(
+            onDismissRequest = { decoupe = false },
+            icon = { Ico(R.drawable.ic_lu_milestone) },
+            title = { Text("Longueur des étapes") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("${km.roundToInt()} km par jour environ", style = MaterialTheme.typography.titleMedium)
+                    Slider(km.toFloat(), { km = it.toDouble() }, valueRange = 10f..40f, steps = 29)
+                    Text("Chaque étape s'arrête dans la localité la plus adaptée autour de cette distance (une ville plutôt qu'un hameau). " +
+                        "Les étapes existantes du fichier sont conservées.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = { TextButton({ vm.decouperEtapes(t, km); decoupe = false }) { Text("Découper") } },
+            dismissButton = { TextButton({ decoupe = false }) { Text("Annuler") } },
+        )
     }
 }

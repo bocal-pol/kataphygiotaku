@@ -1,5 +1,9 @@
 package info.rando.refuges
 
+import kotlin.math.roundToInt
+import info.rando.refuges.data.TypeParcours
+import info.rando.refuges.data.Itineraires
+import info.rando.refuges.data.Itineraire
 import android.app.Application
 import android.location.Location
 import android.net.Uri
@@ -77,6 +81,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val depart = info.rando.refuges.util.Depart.depart
     val enregistrement = info.rando.refuges.enregistrement.Enregistrement.etat
     private var departAuto = false
+
+    // ---- itinéraires balisés et parcours créés à la main
+    val itinResultats = MutableStateFlow<List<Itineraire>?>(null)
+    val itinChargement = MutableStateFlow(false)
+    val itinErreur = MutableStateFlow<String?>(null)
+    val itinTitre = MutableStateFlow("")
+    /** Texte d'avancement pendant un import / un calcul (null = rien en cours). */
+    val travail = MutableStateFlow<String?>(null)
+    /** Trace à ouvrir dans l'onglet Traces (après un import ou une création). */
+    val traceAOuvrir = MutableStateFlow<String?>(null)
+    /** Recherche d'itinéraires demandée depuis la carte (appui long). */
+    val itinAutourDemande = MutableStateFlow<Pair<Double, Double>?>(null)
+    private var jobItin: Job? = null
 
     val preparations = MutableStateFlow(store.preparations())
     val preparation = MutableStateFlow<EtatPreparation?>(null)
@@ -356,6 +373,141 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         traces.update { l -> l.filter { it.id != t.id } }
         tracesVisibles.update { it - t.id }
         info("Trace « ${t.nom} » supprimée")
+    }
+
+    // ------------------------------------------------------------ itinéraires balisés (GR, Compostelle…)
+
+    fun chercherItineraires(q: String) {
+        if (q.isBlank()) return
+        lancerRechercheItin(if (Itineraires.estCompostelle(q)) "Chemins de Compostelle" else "« ${q.trim()} »") { api.chercherItineraires(q) }
+    }
+
+    fun itinerairesAutour(lat: Double, lon: Double, libelle: String = "Autour de vous") =
+        lancerRechercheItin(libelle) { api.itinerairesAutour(lat, lon, 1500) }
+
+    fun itinerairesAutourDeMoi() {
+        val p = position.value ?: run { info("Position GPS pas encore disponible"); return }
+        itinerairesAutour(p.latitude, p.longitude)
+    }
+
+    private fun lancerRechercheItin(titre: String, f: suspend () -> List<Itineraire>) {
+        jobItin?.cancel()
+        itinTitre.value = titre; itinErreur.value = null; itinChargement.value = true
+        jobItin = viewModelScope.launch {
+            try {
+                val l = f()
+                val p = position.value
+                itinResultats.value = if (p != null) Itineraires.trierParProximite(l, p.latitude, p.longitude) else l
+            }
+            catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                itinErreur.value = "OpenStreetMap ne répond pas : vérifiez la connexion et réessayez."
+                itinResultats.value = null
+            } finally { itinChargement.value = false }
+        }
+    }
+
+    /** Télécharge le tracé d'un itinéraire balisé, ajoute les altitudes et l'enregistre comme trace. */
+    fun importerItineraire(it: Itineraire) {
+        if (travail.value != null) { info("Un téléchargement est déjà en cours"); return }
+        viewModelScope.launch {
+            try {
+                travail.value = "Tracé de « ${it.titre} »…"
+                var t = api.traceItineraire(it.id, it.titre)
+                if (t.points.size < 2) { info("Cet itinéraire n'a pas encore de tracé dans OpenStreetMap"); return@launch }
+                var sansAlt = false
+                t = try { api.ajouterAltitudes(t) { n, tot -> travail.value = "Altitudes… ${if (tot > 0) 100 * n / tot else 0} %" } }
+                    catch (e: java.io.IOException) { sansAlt = true; t }
+                val desc = listOfNotNull(it.ref, it.niveau?.let { n -> "itinéraire $n" }, "balisage OpenStreetMap (© contributeurs OSM)").joinToString(" · ")
+                enregistrerNouvelleTrace(t, desc)
+                if (sansAlt) info("Altitudes indisponibles pour l'instant : réessayez plus tard avec « Ajouter les altitudes »")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                info("Téléchargement impossible : ${e.message ?: "erreur réseau"}")
+            } finally { travail.value = null }
+        }
+    }
+
+    private suspend fun enregistrerNouvelleTrace(t: Trace, description: String?): Trace {
+        val gpx = Itineraires.ecrireGpx(t, description)
+        val nouvelle = withContext(Dispatchers.IO) { store.ajouterTrace(gpx, t.nom.replace(Regex("[\\\\/:*?\"<>|]"), " ").take(80) + ".gpx") }
+        traces.update { listOf(nouvelle) + it }
+        tracesVisibles.update { it + nouvelle.id }
+        val s = Geo.stats(nouvelle.points)
+        info("« ${nouvelle.nom} » ajoutée : ${Geo.formatDistance(s.distance)}, ${s.dPlus.roundToInt()} m de montée")
+        traceAOuvrir.value = nouvelle.id
+        return nouvelle
+    }
+
+    /**
+     * Découpe une longue trace en étapes d'environ [kmParJour] : pour chaque étape, la ville ou le village
+     * le plus proche de la trace autour du kilomètre visé devient un point d'étape (waypoint) du GPX.
+     */
+    fun decouperEtapes(t: Trace, kmParJour: Double) {
+        if (travail.value != null) return
+        viewModelScope.launch {
+            try {
+                travail.value = "Recherche des villes et villages le long de la trace…"
+                val pts = t.points
+                val lieux = api.lieuxLeLong(pts)
+                val res = withContext(Dispatchers.Default) { Geo.proposerEtapes(pts, lieux, kmParJour * 1000) }
+                if (res.isEmpty()) { info("Aucune localité trouvée le long de la trace"); return@launch }
+                val nv = t.copy(waypoints = (t.waypoints.filter { w -> res.none { Geo.distance(it.lat, it.lon, w.lat, w.lon) < 300 } } + res))
+                withContext(Dispatchers.IO) { store.remplacerTrace(t.id, Itineraires.ecrireGpx(nv)) }
+                traces.update { l -> l.map { if (it.id == t.id) nv else it } }
+                info("${res.size} étapes proposées : modifiez-les en important une version retouchée si besoin")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                info("Découpage impossible : ${e.message ?: "erreur réseau"}")
+            } finally { travail.value = null }
+        }
+    }
+
+    /** Altitudes manquantes d'une trace importée (GPX sans <ele>). */
+    fun completerAltitudes(t: Trace) {
+        if (travail.value != null) return
+        viewModelScope.launch {
+            try {
+                travail.value = "Altitudes…"
+                val nv = api.ajouterAltitudes(t) { n, tot -> travail.value = "Altitudes… ${if (tot > 0) 100 * n / tot else 0} %" }
+                withContext(Dispatchers.IO) { store.remplacerTrace(t.id, Itineraires.ecrireGpx(nv)) }
+                traces.update { l -> l.map { if (it.id == t.id) nv else it } }
+                info("Altitudes ajoutées")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                info("Altitudes indisponibles : ${e.message ?: "erreur réseau"}")
+            } finally { travail.value = null }
+        }
+    }
+
+    // ------------------------------------------------------------ parcours créé à la main
+
+    /**
+     * Calcule le tracé d'un parcours dessiné : par les sentiers (BRouter / OSRM) ou en ligne droite,
+     * selon le type (aller simple, boucle, aller-retour). Renvoie les points avec altitude.
+     */
+    suspend fun calculerParcours(points: List<TracePt>, sentiers: Boolean, type: TypeParcours): Pair<List<TracePt>, Boolean> {
+        val passages = Itineraires.passages(points, type)
+        var surSentiers = false
+        var aller = if (sentiers) api.calculerItineraire(passages)?.also { surSentiers = true } else null
+        if (aller == null) aller = Itineraires.ligneDroite(passages)
+        if (type == TypeParcours.ALLER_RETOUR) aller = Itineraires.allerRetour(aller)
+        val avecAlt = if (aller.all { it.ele != null }) aller else runCatching { api.ajouterAltitudes(aller, 60.0) }.getOrDefault(aller)
+        return avecAlt to surSentiers
+    }
+
+    fun enregistrerParcours(nom: String, trace: List<TracePt>, points: List<TracePt>, type: TypeParcours) {
+        viewModelScope.launch {
+            val wpts = points.mapIndexed { i, p ->
+                p.copy(nom = p.nom ?: when {
+                    i == 0 -> "Départ"
+                    i == points.lastIndex && type == TypeParcours.ALLER -> "Arrivée"
+                    i == points.lastIndex && type == TypeParcours.ALLER_RETOUR -> "Demi-tour"
+                    else -> "Point ${i}"
+                })
+            }
+            enregistrerNouvelleTrace(Trace("", nom, listOf(trace), wpts), "Parcours créé avec Kataphygiotaku · ${type.libelle}")
+        }
     }
 
     // ------------------------------------------------------------ préparation hors ligne d'un itinéraire

@@ -82,6 +82,21 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
 
     @Test fun securite() = ecran { SecuriteContenu(pos, 78, {}, {}, {}, {}, dea = dea) }
 
+    @Test fun itineraires() = ecran {
+        val l = info.rando.refuges.data.Itineraires.parseListe("""{"elements":[
+          {"type":"relation","id":1,"tags":{"route":"hiking","network":"iwn","ref":"JW","name":"Via Mosana","from":"Aix-la-Chapelle","to":"Namur","distance":"147"}},
+          {"type":"relation","id":2,"tags":{"type":"superroute","network":"nwn","ref":"GR 654","name":"Voie de Vézelay"}},
+          {"type":"relation","id":3,"tags":{"route":"hiking","network":"nwn","ref":"GR 121","name":"De Liège à Bruxelles"}},
+          {"type":"relation","id":4,"tags":{"route":"hiking","network":"lwn","name":"Saint-Georges-sur-Meuse Circuit 4"}}]}""")
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Sentiers balisés", style = MaterialTheme.typography.headlineSmall)
+            ConseilCompostelle()
+            l.forEachIndexed { i, it -> LigneItineraire(it, false, distanceM = listOf(8000.0, 95000.0, 1200.0, 900.0)[i]) {} }
+            PanneauParcours(3, info.rando.refuges.data.TypeParcours.BOUCLE, {}, true, {},
+                (0..200).map { info.rando.refuges.data.TracePt(45.3 + it * 0.0003, 6.6 + kotlin.math.sin(it / 20.0) * 0.004, 1200.0 + kotlin.math.sin(it / 30.0) * 180) })
+        }
+    }
+
     @Test fun etapes() = ecran {
         val alt = listOf(1020.0, 1350.0, 1880.0, 2210.0, 1990.0, 1700.0, 1540.0, 1800.0, 2050.0, 1620.0)
         val pts = (0..900).map { i -> val k = i / 100.0; val a = alt[k.toInt().coerceAtMost(8)]; val b = alt[(k.toInt() + 1).coerceAtMost(9)]

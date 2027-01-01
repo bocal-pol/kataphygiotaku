@@ -33,6 +33,13 @@ object Tuiles {
         FondCarte("OpenStreetMap", "Carte OSM standard", TileSourceFactory.MAPNIK, false),
     )
 
+    /**
+     * Surcouche transparente de tous les sentiers balisés (GR, Compostelle, régionaux, locaux) d'après OpenStreetMap,
+     * par Waymarked Trails (usage gratuit avec attribution).
+     */
+    val sentiers = SourceUrl("WaymarkedHiking", 0, 18, ".png", "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",
+        "Sentiers © waymarkedtrails.org, OpenStreetMap")
+
     /** Surcouche des pentes > 30° (IGN) — utile pour évaluer le risque d'avalanche. */
     val pentes = ign("GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN", "image/png", ".png", 17)
 }

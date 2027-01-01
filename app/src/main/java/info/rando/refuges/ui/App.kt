@@ -42,6 +42,8 @@ fun App(vm: AppViewModel) {
         LaunchedEffect(demande) { if (demande != null) { nav.navigate("fiche"); vm.ficheDemandee.value = null } }
         val ongletDemande by vm.ongletDemande.collectAsStateWithLifecycle()
         LaunchedEffect(ongletDemande) { ongletDemande?.let { nav.allerOnglet(it); vm.ongletDemande.value = null } }
+        val aOuvrir by vm.traceAOuvrir.collectAsStateWithLifecycle()
+        LaunchedEffect(aOuvrir) { if (aOuvrir != null && route != "traces") nav.allerOnglet("traces") }
         val ouvrir: (Point) -> Unit = { p -> vm.ouvrirFiche(p); nav.navigate("fiche") }
         val versCarte: (Double, Double) -> Unit = { lat, lon -> vm.centrer(lat, lon); nav.allerOnglet("carte") }
 
@@ -91,9 +93,11 @@ fun App(vm: AppViewModel) {
             },
         ) { pad ->
             NavHost(nav, startDestination = "carte", modifier = Modifier.padding(pad)) {
-                composable("carte") { CarteScreen(vm, ouvrir, onMassifs = { nav.navigate("massifs") }) }
+                composable("carte") { CarteScreen(vm, ouvrir, onMassifs = { nav.navigate("massifs") }, onItineraires = { nav.navigate("itineraires") }) }
                 composable("proches") { ProchesScreen(vm, ouvrir, versCarte) }
-                composable("traces") { TracesScreen(vm, ouvrir, versCarte) }
+                composable("traces") { TracesScreen(vm, ouvrir, versCarte, onItineraires = { nav.navigate("itineraires") }, onCreer = { nav.navigate("editeur") }) }
+                composable("itineraires") { ItinerairesScreen(vm, retour = { nav.popBackStack() }, onCreer = { nav.navigate("editeur") }) }
+                composable("editeur") { EditeurParcoursScreen(vm, retour = { nav.popBackStack() }) }
                 composable("favoris") { FavorisScreen(vm, ouvrir, onMassifs = { nav.navigate("massifs") }) }
                 composable("sos") { SecuriteScreen(vm, onAPropos = { nav.navigate("apropos") }, onFiche = ouvrir) }
                 composable("apropos") { AProposScreen(retour = { nav.popBackStack() }) }

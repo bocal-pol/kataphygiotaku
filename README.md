@@ -27,6 +27,12 @@ Android 8.0 minimum.
 - **Traces GPX** : import (bouton ou « ouvrir avec » depuis un fichier), affichage sur la carte, distance, D+/D-,
   profil altimétrique, temps de marche estimé, « suis-je sur la trace ? », refuges et points d'eau le long
   du parcours (avec le km). **Suppression** d'une trace avec la corbeille (le fichier d'origine n'est pas touché).
+- **Sentiers balisés** : couche Waymarked Trails (tous les balisages OSM), recherche d'itinéraires par nom ou numéro
+  (relations `route=hiking|foot` et `superroute` via Overpass, synonymes européens de « Compostelle »), sentiers passant
+  par un point (appui long), import du tracé assemblé (chemins raccordés, étapes des superroutes en waypoints) avec
+  altitudes Open-Meteo, et découpage en étapes aux localités traversées.
+- **Création de parcours** : points posés sur la carte (déplaçables), aller simple / boucle / aller-retour, tracé par
+  BRouter (profil randonnée, altitudes comprises), repli OSRM piéton puis ligne droite.
 - **Étapes du parcours** : stations tirées des waypoints du GPX (à moins de 500 m du tracé), des points de trace nommés
   ou des changements de tronçon ; par tronçon : distance, D+, D-, kilomètre-effort (km + D+/100) et temps DIN 33466.
 - **Préparation hors ligne d'un itinéraire** : le long d'une trace GPX (bande de 1, 2 ou 5 km), téléchargement des tuiles

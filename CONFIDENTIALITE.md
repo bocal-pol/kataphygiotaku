@@ -26,7 +26,10 @@ Pour afficher les informations, l'application interroge directement des services
 | Service | Ce qui est envoyé | Pour |
 |---|---|---|
 | refuges.info | Zone affichée, identifiant d'un refuge | Refuges, cabanes, points d'eau, commentaires |
-| OpenStreetMap (serveurs Overpass) | Zone affichée | Fontaines, sources, cimetières, campings, commerces, défibrillateurs, toilettes, gares |
+| OpenStreetMap (serveurs Overpass) | Zone affichée, texte recherché, tracé d'un itinéraire | Fontaines, sources, cimetières, campings, commerces, défibrillateurs, toilettes, gares, itinéraires balisés et localités traversées |
+| Waymarked Trails (tile.waymarkedtrails.org) | Zone affichée | Couche des sentiers balisés |
+| BRouter (brouter.de), en secours OSRM (routing.openstreetmap.de) | Points posés lors de la création d'un parcours | Tracé par les sentiers |
+| Open-Meteo (altitudes) | Points d'une trace sans altitude | Altitudes |
 | Open-Meteo | Coordonnées du refuge consulté | Météo |
 | Nominatim (OpenStreetMap) | Texte de la recherche de lieu | Recherche |
 | Serveurs de cartes (IGN, swisstopo, OpenTopoMap, OpenStreetMap) | Coordonnées des tuiles de carte affichées | Fond de carte |
