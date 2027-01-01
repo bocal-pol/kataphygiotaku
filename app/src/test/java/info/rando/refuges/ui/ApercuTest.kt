@@ -88,7 +88,8 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
             Text("Traces", style = MaterialTheme.typography.headlineMedium)
             BlocEnregistrement(info.rando.refuges.enregistrement.EtatEnreg(actif = true, points = pts, distance = 4230.0, dPlus = 312.0, dMoins = 20.0, dureeMs = 5_400_000), {}, {}, {}, {})
             CarteRetourDepart(info.rando.refuges.util.PointDepart(45.33, 6.62, 1_767_268_800_000, "Début de l'enregistrement"), pos, null, 4230.0, {}, {}, null)
-            BlocEnregistrement(info.rando.refuges.enregistrement.EtatEnreg(), {}, {}, {}, {})
+            BlocHorsLigneContenu(null, null, {}, {})
+            BlocHorsLigneContenu(info.rando.refuges.data.Store.Preparation(1_767_268_800_000, 212, 6843, 117, 4120, 2.0), null, {}, {})
         }
     }
 

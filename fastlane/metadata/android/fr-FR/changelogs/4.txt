@@ -1,0 +1,4 @@
+Nouveautés 1.3 :
+• « Préparer l'itinéraire hors ligne » sur une trace GPX : points d'eau, campings, ravitaillements, refuges… téléchargés tout le long du parcours, partout en Europe
+• Fond de carte IGN / SwissTopo téléchargé le long du tracé
+• « Le long du parcours » inclut désormais les lieux OpenStreetMap et fonctionne sur les très longues traversées

@@ -1,5 +1,7 @@
 package info.rando.refuges.ui
 
+import info.rando.refuges.EtatPreparation
+import info.rando.refuges.data.Store
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +40,8 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
     var aSupprimer by remember { mutableStateOf<Trace?>(null) }
     val enreg by vm.enregistrement.collectAsStateWithLifecycle()
     val depart by vm.depart.collectAsStateWithLifecycle()
+    val preparations by vm.preparations.collectAsStateWithLifecycle()
+    val preparation by vm.preparation.collectAsStateWithLifecycle()
     val pos by vm.position.collectAsStateWithLifecycle()
     val boussole by vm.boussole.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -108,6 +112,10 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
                             IconButton({ aSupprimer = t }) { Ico(R.drawable.ic_lu_trash_2, desc = "Supprimer", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         StatsTrace(s)
+                        val prep = preparations[t.id]
+                        val enCours = preparation?.takeIf { it.traceId == t.id }
+                        if (enCours != null) Text(enCours.etape, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                        else if (prep != null) Fait(R.drawable.ic_lu_check, "Disponible hors ligne", LocalExtras.current.succes)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("Afficher sur la carte", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                             Switch(t.id in visibles, { vm.basculerTrace(t.id) })
@@ -214,6 +222,7 @@ private fun DetailTrace(
                     }
                 }
             }
+            item { BlocHorsLigne(vm, t) }
             if (t.points.count { it.ele != null } > 10) item { Profil(t.points) }
             item {
                 TitreSection("Le long du parcours", R.drawable.ic_lu_tent, Modifier.padding(top = 8.dp))
@@ -274,4 +283,85 @@ private fun Profil(pts: List<TracePt>) {
         }
         Text("0 → ${Geo.formatDistance(total)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Préparation hors ligne : tout télécharger le long de la trace avant de partir. */
+@Composable
+private fun BlocHorsLigne(vm: AppViewModel, t: Trace) {
+    val preparations by vm.preparations.collectAsStateWithLifecycle()
+    val enCours by vm.preparation.collectAsStateWithLifecycle()
+    var dialogue by remember { mutableStateOf(false) }
+    BlocHorsLigneContenu(preparations[t.id], enCours?.takeIf { it.traceId == t.id }, { dialogue = true }, vm::annulerPreparation)
+    if (dialogue) DialoguePreparation(vm, t, fermer = { dialogue = false })
+}
+
+@Composable
+fun BlocHorsLigneContenu(prep: Store.Preparation?, e: EtatPreparation?, onPreparer: () -> Unit, onAnnuler: () -> Unit) {
+    Bloc {
+        TitreSection("Hors ligne", R.drawable.ic_lu_cloud_off)
+        when {
+            e != null -> {
+                Text(e.etape, style = MaterialTheme.typography.bodyMedium)
+                if (e.total > 0) LinearProgressIndicator({ e.fait.toFloat() / e.total }, Modifier.fillMaxWidth())
+                else LinearProgressIndicator(Modifier.fillMaxWidth())
+                TextButton(onAnnuler, contentPadding = PaddingValues(0.dp)) { Text("Annuler") }
+            }
+            prep != null -> {
+                Fait(R.drawable.ic_lu_check, "Itinéraire disponible sans réseau", LocalExtras.current.succes)
+                Text("${prep.pointsOsm} lieux OpenStreetMap et ${prep.refuges} refuges dans une bande de ${prep.margeKm.toInt()} km" +
+                    (if (prep.carte > 0) ", ${prep.carte} tuiles de carte IGN/SwissTopo" else "") +
+                    " · préparé le " + java.text.SimpleDateFormat("d MMM yyyy", Locale.FRANCE).format(java.util.Date(prep.date)),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onPreparer, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                    Ico(R.drawable.ic_lu_refresh_cw, taille = 16.dp); Spacer(Modifier.width(8.dp)); Text("Mettre à jour")
+                }
+            }
+            else -> {
+                Text("Avant de partir, téléchargez les points d'eau, campings, ravitaillements, refuges… tout le long de la trace : " +
+                    "ils resteront disponibles sans réseau, même sur plusieurs pays.",
+                    style = MaterialTheme.typography.bodyMedium)
+                Button(onPreparer, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                    Ico(R.drawable.ic_lu_download, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Préparer l'itinéraire hors ligne")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DialoguePreparation(vm: AppViewModel, t: Trace, fermer: () -> Unit) {
+    var marge by remember { mutableDoubleStateOf(2.0) }
+    var carte by remember { mutableStateOf(true) }
+    val (zones, troncons) = remember(marge) { vm.estimerPreparation(t, marge) }
+    val km = remember(t.id) { Geo.stats(t.points).distance / 1000 }
+    AlertDialog(
+        onDismissRequest = fermer,
+        icon = { Ico(R.drawable.ic_lu_download) },
+        title = { Text("Préparer hors ligne") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Largeur de la bande autour de la trace", style = MaterialTheme.typography.labelLarge)
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    val choix = listOf(1.0, 2.0, 5.0)
+                    choix.forEachIndexed { i, m ->
+                        SegmentedButton(marge == m, { marge = m }, SegmentedButtonDefaults.itemShape(i, choix.size), icon = {}, label = { Text("${m.toInt()} km") })
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Fond de carte", style = MaterialTheme.typography.bodyMedium)
+                        Text("IGN (France) et SwissTopo (Suisse) le long du tracé. Ailleurs, seules les zones déjà vues restent en cache.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(carte, { carte = it })
+                }
+                Text("${km.roundToInt()} km de trace · $zones zones OpenStreetMap · $troncons tronçons refuges.info" +
+                    " · environ ${((zones * 40 + troncons * 20) / 1024.0 + if (carte) km * 0.12 else 0.0).let { if (it < 1) "< 1" else it.roundToInt().toString() }} Mo. " +
+                    "À faire en wifi, quelques minutes pour un long itinéraire.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = { TextButton({ vm.preparerHorsLigne(t, marge, carte); fermer() }) { Text("Télécharger") } },
+        dismissButton = { TextButton(fermer) { Text("Annuler") } },
+    )
 }

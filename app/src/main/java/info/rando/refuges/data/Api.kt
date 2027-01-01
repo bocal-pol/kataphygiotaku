@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit
  *  - Nominatim : recherche de lieux
  *  - Open-Meteo : météo de montagne (à l'altitude du point)
  */
-class Api(cacheDir: File) {
+class Api(cacheDir: File, private val dossierHorsLigne: File? = null) {
     private val client = OkHttpClient.Builder()
         .cache(Cache(File(cacheDir, "http"), 30L * 1024 * 1024))
         .connectTimeout(15, TimeUnit.SECONDS)
@@ -131,7 +131,15 @@ class Api(cacheDir: File) {
      * toilettes avec eau potable, cimetières (robinet très fréquent), abris et cabanes.
      * Requête GET identique pour une même tuile → mise en cache.
      */
-    suspend fun osmTuile(ix: Int, iy: Int): List<Point> = withContext(Dispatchers.IO) {
+    /** Copie durable d'une tuile préparée pour le hors-ligne (indépendante du cache HTTP que le système peut vider). */
+    fun fichierTuile(ix: Int, iy: Int): File? = dossierHorsLigne?.let { File(it, "${ix}_$iy.json") }
+    fun tuilePreparee(ix: Int, iy: Int) = fichierTuile(ix, iy)?.exists() == true
+
+    /**
+     * [sauver] : conserve la réponse dans le dossier hors ligne (préparation d'itinéraire).
+     * Une tuile déjà préparée est aussi rafraîchie à chaque chargement réussi.
+     */
+    suspend fun osmTuile(ix: Int, iy: Int, sauver: Boolean = false): List<Point> = withContext(Dispatchers.IO) {
         val bb = String.format(Locale.US, "%.1f,%.1f,%.1f,%.1f", iy / 10.0, ix / 10.0, (iy + 1) / 10.0, (ix + 1) / 10.0)
         val q = "[out:json][timeout:25];(" +
             "node[amenity=drinking_water]($bb);" +
@@ -165,15 +173,26 @@ class Api(cacheDir: File) {
                 // certains serveurs renvoient une page d'erreur HTML avec le code 200
                 if (!txt.trimStart().startsWith("{") || !txt.contains("\"elements\"")) throw IOException("réponse invalide")
                 serveurOsm = serveur
+                fichierTuile(ix, iy)?.let { f ->
+                    if (sauver || f.exists()) runCatching { f.parentFile?.mkdirs(); f.writeText(txt) }
+                }
                 return@withContext parseOsm(txt)
             } catch (e: IOException) { derniere = e }
+        }
+        // Hors ligne : tuile préparée pour l'itinéraire
+        if (!sauver) fichierTuile(ix, iy)?.takeIf { it.exists() }?.let { f ->
+            runCatching { return@withContext parseOsm(f.readText()) }
         }
         // Dernier recours : réponse déjà en cache, même ancienne (hors ligne)
         for (serveur in OVERPASS) {
             val url = serveur.toHttpUrl().newBuilder().addQueryParameter("data", q).build()
             runCatching {
                 clientOsm.newCall(Request.Builder().url(url).cacheControl(okhttp3.CacheControl.FORCE_CACHE).build()).execute().use { r ->
-                    if (r.isSuccessful) return@withContext parseOsm(r.body!!.string())
+                    if (r.isSuccessful) {
+                        val txt = r.body!!.string()
+                        if (sauver) fichierTuile(ix, iy)?.let { f -> runCatching { f.parentFile?.mkdirs(); f.writeText(txt) } }
+                        return@withContext parseOsm(txt)
+                    }
                 }
             }
         }

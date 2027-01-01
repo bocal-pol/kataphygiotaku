@@ -36,6 +36,26 @@ class Store(private val dir: File) {
         return trace
     }
 
+    /** Itinéraires préparés pour le hors-ligne : id de trace → résumé. */
+    data class Preparation(val date: Long, val tuiles: Int, val pointsOsm: Int, val refuges: Int, val carte: Int, val margeKm: Double)
+
+    private val fPreparations = File(dir, "preparations.json")
+
+    @Synchronized fun preparations(): Map<String, Preparation> = runCatching {
+        val o = JSONObject(fPreparations.readText())
+        o.keys().asSequence().associateWith { k ->
+            val p = o.getJSONObject(k)
+            Preparation(p.getLong("date"), p.getInt("tuiles"), p.getInt("pointsOsm"), p.getInt("refuges"), p.optInt("carte"), p.optDouble("marge", 2.0))
+        }
+    }.getOrDefault(emptyMap())
+
+    @Synchronized fun setPreparation(id: String, p: Preparation?) {
+        val o = runCatching { JSONObject(fPreparations.readText()) }.getOrDefault(JSONObject())
+        if (p == null) o.remove(id) else o.put(id, JSONObject().put("date", p.date).put("tuiles", p.tuiles).put("pointsOsm", p.pointsOsm)
+            .put("refuges", p.refuges).put("carte", p.carte).put("marge", p.margeKm))
+        fPreparations.writeText(o.toString())
+    }
+
     fun nomTrace(id: String): String? = File(dTraces, "$id.nom").takeIf { it.exists() }?.readText()
 
     fun supprimerTrace(id: String) {

@@ -19,6 +19,9 @@ import kotlinx.coroutines.withContext
 
 data class Cible(val lat: Double, val lon: Double, val zoom: Double, val n: Long = System.nanoTime())
 
+/** Avancement de la préparation hors ligne d'un itinéraire. */
+data class EtatPreparation(val traceId: String, val etape: String, val fait: Int, val total: Int)
+
 data class Fiche(
     val point: Point? = null,
     val chargement: Boolean = true,
@@ -30,7 +33,7 @@ data class Fiche(
 )
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    val api = Api(app.cacheDir)
+    val api = Api(app.cacheDir, java.io.File(app.filesDir, "osm_hors_ligne"))
     val store = Store(app.filesDir)
 
     val position = MutableStateFlow<Location?>(null)
@@ -74,6 +77,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val depart = info.rando.refuges.util.Depart.depart
     val enregistrement = info.rando.refuges.enregistrement.Enregistrement.etat
     private var departAuto = false
+
+    val preparations = MutableStateFlow(store.preparations())
+    val preparation = MutableStateFlow<EtatPreparation?>(null)
+    private var jobPreparation: Job? = null
 
     private val _hors = MutableStateFlow(false)
     val modeHorsLigne = _hors.asStateFlow()
@@ -309,6 +316,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun viderHorsLigne() {
         horsLigne.value = emptyList()
+        viewModelScope.launch(Dispatchers.IO) {
+            java.io.File(getApplication<Application>().filesDir, "osm_hors_ligne").deleteRecursively()
+            preparations.value.keys.forEach { store.setPreparation(it, null) }
+            preparations.value = emptyMap()
+        }
         viewModelScope.launch(Dispatchers.IO) { store.setHorsLigne(emptyList()) }
         info("Données hors ligne supprimées")
     }
@@ -339,10 +351,125 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun supprimerTrace(t: Trace) {
-        viewModelScope.launch(Dispatchers.IO) { store.supprimerTrace(t.id) }
+        viewModelScope.launch(Dispatchers.IO) { store.supprimerTrace(t.id); store.setPreparation(t.id, null) }
+        preparations.update { it - t.id }
         traces.update { l -> l.filter { it.id != t.id } }
         tracesVisibles.update { it - t.id }
         info("Trace « ${t.nom} » supprimée")
+    }
+
+    // ------------------------------------------------------------ préparation hors ligne d'un itinéraire
+
+    /** Estimation avant téléchargement : nombre de zones OSM et de tronçons refuges.info. */
+    fun estimerPreparation(t: Trace, margeKm: Double): Pair<Int, Int> {
+        val pts = t.points.ifEmpty { t.waypoints }
+        return Geo.tuilesLeLong(pts, margeKm).size to Geo.troncons(pts, 25_000.0).size
+    }
+
+    /**
+     * Télécharge tout ce qu'il faut pour suivre la trace sans réseau :
+     * lieux OpenStreetMap (eau, camping, ravitaillement, DEA…) et refuges.info dans une bande de [margeKm],
+     * plus, si [carte], le fond IGN (France) et SwissTopo (Suisse) le long du tracé.
+     */
+    fun preparerHorsLigne(t: Trace, margeKm: Double, carte: Boolean) {
+        if (jobPreparation?.isActive == true) { info("Une préparation est déjà en cours"); return }
+        val pts = t.points.ifEmpty { t.waypoints }
+        if (pts.isEmpty()) { info("Trace vide"); return }
+        jobPreparation = viewModelScope.launch {
+            val tuiles = Geo.tuilesLeLong(pts, margeKm).toList()
+            val troncons = Geo.troncons(pts, 25_000.0)
+            val total = tuiles.size + troncons.size
+            var fait = 0; var erreurs = 0; var nbOsm = 0
+            fun maj(etape: String) { preparation.value = EtatPreparation(t.id, etape, fait, total) }
+            maj("Lieux OpenStreetMap…")
+            // 1. tuiles OSM (2 requêtes simultanées max, tuiles récentes déjà préparées réutilisées)
+            val limite = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
+            kotlinx.coroutines.coroutineScope {
+                tuiles.forEach { (x, y) ->
+                    launch {
+                        val f = api.fichierTuile(x, y)
+                        try {
+                            val l = if (f != null && f.exists() && f.lastModified() > limite) withContext(Dispatchers.IO) { Api.parseOsm(f.readText()) }
+                            else { limiteOsm.acquire(); try { api.osmTuile(x, y, sauver = true) } finally { limiteOsm.release() } }
+                            nbOsm += l.size
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            erreurs++
+                        }
+                        fait++; maj("Lieux OpenStreetMap… ${fait}/${tuiles.size} zones")
+                    }
+                }
+            }
+            // 2. refuges.info par tronçons de 25 km
+            val refuges = mutableListOf<Point>()
+            for ((i, tr) in troncons.withIndex()) {
+                maj("Refuges… tronçon ${i + 1}/${troncons.size}")
+                try {
+                    val cand = api.pointsBbox(Geo.bboxTrace(tr, margeKm + 0.2), nb = 1000, complet = true)
+                    refuges += withContext(Dispatchers.Default) { cand.filter { Geo.distanceATrace(it.lat, it.lon, tr) <= margeKm * 1000 } }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    erreurs++
+                }
+                fait++
+            }
+            val fusion = (refuges + horsLigne.value).distinctBy { it.id }
+            horsLigne.value = fusion
+            withContext(Dispatchers.IO) { store.setHorsLigne(fusion) }
+            // 3. fond de carte IGN / SwissTopo le long du tracé
+            var nbCarte = 0
+            if (carte) {
+                maj("Fond de carte…")
+                nbCarte = telechargerFondLeLong(pts) { n, tot -> preparation.value = EtatPreparation(t.id, "Fond de carte… $n/$tot tuiles", n, tot) }
+            }
+            val p = Store.Preparation(System.currentTimeMillis(), tuiles.size, nbOsm, refuges.distinctBy { it.id }.size, nbCarte, margeKm)
+            withContext(Dispatchers.IO) { store.setPreparation(t.id, p) }
+            preparations.update { it + (t.id to p) }
+            preparation.value = null
+            info(if (erreurs == 0) "« ${t.nom} » est prête hors ligne : ${p.pointsOsm} lieux OSM, ${p.refuges} refuges"
+                else "Préparation terminée avec $erreurs zone(s) en échec : relancez-la avec une meilleure connexion")
+        }
+        jobPreparation?.invokeOnCompletion { if (it is kotlinx.coroutines.CancellationException) { preparation.value = null; info("Préparation annulée") } }
+    }
+
+    fun annulerPreparation() { jobPreparation?.cancel() }
+
+    /** Fonds autorisant le téléchargement en masse, avec leur zone de couverture approximative. */
+    private fun fondsTelechargeables() = listOf(
+        info.rando.refuges.util.Tuiles.fonds.first { it.nom == "IGN Plan" }.source to Bbox(-5.5, 41.2, 9.8, 51.2),
+        info.rando.refuges.util.Tuiles.fonds.first { it.nom == "SwissTopo" }.source to Bbox(5.9, 45.8, 10.6, 47.9),
+    )
+
+    private suspend fun telechargerFondLeLong(pts: List<TracePt>, progres: (Int, Int) -> Unit): Int {
+        val ctx = getApplication<Application>()
+        var total = 0
+        for ((source, zone) in fondsTelechargeables()) {
+            // tracé simplifié (un point tous les ~150 m) limité à la zone couverte par ce fond
+            val geo = ArrayList<org.osmdroid.util.GeoPoint>(); var acc = 0.0
+            for (i in pts.indices) {
+                if (i > 0) acc += Geo.distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
+                if (zone.contient(pts[i].lat, pts[i].lon) && (geo.isEmpty() || acc >= 150)) { geo += org.osmdroid.util.GeoPoint(pts[i].lat, pts[i].lon); acc = 0.0 }
+            }
+            if (geo.size < 2) continue
+            val n = withContext(Dispatchers.Main) {
+                kotlinx.coroutines.suspendCancellableCoroutine<Int> { cont ->
+                    try {
+                        val cm = org.osmdroid.tileprovider.cachemanager.CacheManager(source, org.osmdroid.tileprovider.modules.SqlTileWriter(), 10, 15)
+                        val tot = cm.possibleTilesCovered(geo, 10, 15)
+                        val tache = cm.downloadAreaAsyncNoUI(ctx, geo, 10, 15, object : org.osmdroid.tileprovider.cachemanager.CacheManager.CacheManagerCallback {
+                            override fun onTaskComplete() { if (cont.isActive) cont.resumeWith(Result.success(tot)) }
+                            override fun onTaskFailed(errors: Int) { if (cont.isActive) cont.resumeWith(Result.success(tot - errors)) }
+                            override fun updateProgress(progress: Int, currentZoomLevel: Int, zoomMin: Int, zoomMax: Int) { progres(total + progress, total + tot) }
+                            override fun downloadStarted() {}
+                            override fun setPossibleTilesInArea(t: Int) {}
+                        })
+                        cont.invokeOnCancellation { tache.cancel(true) }
+                    } catch (e: Exception) { if (cont.isActive) cont.resumeWith(Result.success(0)) }
+                }
+            }
+            total += n
+        }
+        return total
     }
 
     // ------------------------------------------------------------ enregistrement et retour au départ
@@ -392,17 +519,37 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun basculerTrace(id: String) = tracesVisibles.update { if (id in it) it - id else it + id }
 
-    /** Points refuges.info situés à moins de [margeM] de la trace. */
+    /**
+     * Lieux à moins de [margeM] de la trace : refuges.info (par tronçons, ou données hors ligne)
+     * et, si l'itinéraire est court ou préparé, lieux OpenStreetMap (eau, camping, ravitaillement…).
+     */
     suspend fun pointsLeLongDe(t: Trace, margeM: Double = 1000.0): List<Pair<Point, Double>> {
         val pts = t.points.ifEmpty { t.waypoints }
         if (pts.isEmpty()) return emptyList()
-        val b = Geo.bboxTrace(pts, margeM / 1000 + 0.2)
-        val candidats = try { api.pointsBbox(b, nb = 3000, complet = true) } catch (e: Exception) { locaux(b) }
+        val candidats = mutableListOf<Point>()
+        for (tr in Geo.troncons(pts, 25_000.0)) {
+            val b = Geo.bboxTrace(tr, margeM / 1000 + 0.2)
+            candidats += try { api.pointsBbox(b, nb = 1000, complet = true) } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                locaux(b)
+            }
+        }
+        val tuiles = Geo.tuilesLeLong(pts, margeM / 1000)
+        if (tuiles.size <= 40 || t.id in preparations.value) {
+            for ((x, y) in tuiles) {
+                candidats += try { limiteOsm.acquire(); try { api.osmTuile(x, y) } finally { limiteOsm.release() } } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    emptyList()
+                }
+            }
+        }
+        val exclus = setOf(Categorie.DEA, Categorie.TOILETTES, Categorie.GARE)
         // sous-échantillonnage pour garder le calcul rapide sur les longues traces
-        val pas = (pts.size / 2000).coerceAtLeast(1)
+        val pas = (pts.size / 4000).coerceAtLeast(1)
         val simp = pts.filterIndexed { i, _ -> i % pas == 0 } + pts.last()
         return withContext(Dispatchers.Default) {
-            candidats.filter { Geo.distanceATrace(it.lat, it.lon, simp) <= margeM }
+            candidats.distinctBy { it.id }.filter { it.categorie !in exclus }
+                .filter { Geo.distanceATrace(it.lat, it.lon, simp) <= margeM }
                 .map { it to Geo.kmSurTrace(it.lat, it.lon, simp) }
                 .sortedBy { it.second }
         }

@@ -73,6 +73,43 @@ object Geo {
         return "${zone}$bande  E ${x.roundToInt()}  N ${y.roundToInt()}"
     }
 
+    /**
+     * Tuiles OSM de 0,1° (mêmes indices que Api.osmTuile : x = floor(lon×10), y = floor(lat×10))
+     * qui couvrent une bande de [margeKm] de part et d'autre de la trace.
+     */
+    fun tuilesLeLong(pts: List<TracePt>, margeKm: Double): Set<Pair<Int, Int>> {
+        val res = LinkedHashSet<Pair<Int, Int>>()
+        if (pts.isEmpty()) return res
+        // échantillonnage tous les ~500 m (les tuiles font ~7 km de large)
+        val ech = ArrayList<TracePt>(); var acc = 0.0
+        ech += pts.first()
+        for (i in 1 until pts.size) {
+            acc += distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
+            if (acc >= 500) { ech += pts[i]; acc = 0.0 }
+        }
+        ech += pts.last()
+        for (p in ech) {
+            val dLat = margeKm / 111.0
+            val dLon = margeKm / (111.0 * cos(Math.toRadians(p.lat)).coerceAtLeast(0.05))
+            for (x in floor((p.lon - dLon) * 10).toInt()..floor((p.lon + dLon) * 10).toInt())
+                for (y in floor((p.lat - dLat) * 10).toInt()..floor((p.lat + dLat) * 10).toInt()) res += x to y
+        }
+        return res
+    }
+
+    /** Découpe une trace en tronçons d'environ [longueurM] mètres (pour interroger refuges.info par morceaux). */
+    fun troncons(pts: List<TracePt>, longueurM: Double): List<List<TracePt>> {
+        if (pts.size < 2) return listOf(pts)
+        val res = mutableListOf<List<TracePt>>(); var cur = mutableListOf(pts.first()); var acc = 0.0
+        for (i in 1 until pts.size) {
+            acc += distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
+            cur += pts[i]
+            if (acc >= longueurM) { res += cur; cur = mutableListOf(pts[i]); acc = 0.0 }
+        }
+        if (cur.size > 1 || res.isEmpty()) res += cur
+        return res
+    }
+
     data class StatsTrace(val distance: Double, val dPlus: Double, val dMoins: Double, val altMin: Double?, val altMax: Double?)
 
     fun stats(pts: List<TracePt>): StatsTrace {

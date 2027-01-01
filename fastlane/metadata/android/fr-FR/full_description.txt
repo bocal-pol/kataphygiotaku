@@ -9,6 +9,9 @@ Les fontaines, robinets, sources et points d'eau d'OpenStreetMap, dans le monde 
 ⛺ CAMPING, RAVITAILLEMENT ET SERVICES
 Campings, aires de bivouac, boulangeries et épiceries (avec « ouvert maintenant » quand les horaires sont connus), défibrillateurs, toilettes publiques et gares pour rentrer.
 
+🌍 TRAVERSÉES HORS LIGNE
+Importez votre trace (GR, chemin de Saint-Jacques, traversée des Alpes…) et préparez-la avant de partir : points d'eau, campings, ravitaillements et refuges tout le long du parcours restent disponibles sans réseau, partout en Europe. Fond de carte IGN et SwissTopo téléchargeable le long du tracé.
+
 ⏺️ ENREGISTREZ VOTRE RANDO
 Lancez l'enregistrement : il continue écran éteint. Distance, durée, dénivelé en direct, puis export GPX vers vos autres applis.
 
