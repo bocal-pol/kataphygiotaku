@@ -37,9 +37,15 @@ fun ProchesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double
     val rayon by vm.rayonKm.collectAsStateWithLifecycle()
     val osm by vm.coucheOsm.collectAsStateWithLifecycle()
     val etatOsm by vm.etatOsm.collectAsStateWithLifecycle()
+    val depart by vm.depart.collectAsStateWithLifecycle()
+    val enreg by vm.enregistrement.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(pos != null, rayon, osm) { if (pos != null) vm.chargerProches() }
     ProchesContenu(pos, boussole, proches, chargement, rayon, osm, etatOsm,
-        onRayon = { vm.rayonKm.value = it }, onOsm = { vm.coucheOsm.value = it }, onRafraichir = { vm.chargerProches() }, onFiche = onFiche)
+        onRayon = { vm.rayonKm.value = it }, onOsm = { vm.coucheOsm.value = it }, onRafraichir = { vm.chargerProches() }, onFiche = onFiche,
+        depart = depart, cheminM = if (enreg.actif) enreg.distance else null,
+        onDepartCarte = { depart?.let { versCarte(it.lat, it.lon) } },
+        onDepartNaviguer = { depart?.let { naviguerVers(ctx, it.lat, it.lon, "Point de départ") } })
 }
 
 /** Contenu sans ViewModel (prévisualisable). */
@@ -48,11 +54,13 @@ fun ProchesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double
 fun ProchesContenu(
     pos: Location?, boussole: Float?, proches: List<Point>, chargement: Boolean, rayon: Double, osm: Boolean, etatOsm: String?,
     onRayon: (Double) -> Unit, onOsm: (Boolean) -> Unit, onRafraichir: () -> Unit, onFiche: (Point) -> Unit,
+    depart: info.rando.refuges.util.PointDepart? = null, cheminM: Double? = null,
+    onDepartCarte: () -> Unit = {}, onDepartNaviguer: () -> Unit = {},
 ) {
     var filtre by remember { mutableStateOf<Set<Categorie>>(emptySet()) }
     var seulementEau by remember { mutableStateOf(false) }
     val liste = proches.filter {
-        (filtre.isEmpty() || it.categorie in filtre) &&
+        (if (filtre.isEmpty()) it.categorie !in Categorie.SERVICES else it.categorie in filtre) &&
             (!seulementEau || it.categorie == Categorie.EAU || it.categorie == Categorie.CIMETIERE || it.info("eau")?.valeur == "Oui")
     }
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
@@ -71,10 +79,17 @@ fun ProchesContenu(
         )
         if (pos == null) {
             EtatVide(R.drawable.ic_lu_locate_fixed, "Recherche de votre position…",
-                "Activez la localisation et autorisez Taku. En extérieur, le GPS peut mettre quelques dizaines de secondes.")
+                "Activez la localisation et autorisez l'application. En extérieur, le GPS peut mettre quelques dizaines de secondes.")
             return@Column
         }
         LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            // Retour au départ (si un point de départ est mémorisé)
+            depart?.let { d ->
+                item {
+                    CarteRetourDepart(d, pos, boussole, cheminM, onCarte = onDepartCarte, onNaviguer = onDepartNaviguer, onEffacer = null,
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+                }
+            }
             // Les deux essentiels : où dormir, où boire
             item {
                 Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -96,7 +111,9 @@ fun ProchesContenu(
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(seulementEau, { seulementEau = !seulementEau }, label = { Text("Eau") },
                             leadingIcon = { Ico(R.drawable.ic_lu_droplet, taille = 16.dp) }, shape = MaterialTheme.shapes.small)
-                        listOf(Categorie.CABANE, Categorie.REFUGE, Categorie.GITE, Categorie.ABRI, Categorie.EAU, Categorie.CIMETIERE, Categorie.PASSAGE).forEach { c ->
+                        listOf(Categorie.CABANE, Categorie.REFUGE, Categorie.GITE, Categorie.ABRI, Categorie.EAU, Categorie.CIMETIERE,
+                            Categorie.CAMPING, Categorie.BIVOUAC, Categorie.RAVITAILLEMENT, Categorie.DEA, Categorie.TOILETTES, Categorie.GARE,
+                            Categorie.PASSAGE).forEach { c ->
                             val sel = c in filtre
                             FilterChip(sel, { filtre = if (sel) filtre - c else filtre + c }, label = { Text(c.label.substringBefore(" (")) },
                                 leadingIcon = { Ico(c.icone(), taille = 16.dp, tint = if (sel) c.couleur else MaterialTheme.colorScheme.onSurfaceVariant) },
@@ -125,7 +142,7 @@ fun ProchesContenu(
             }
             item {
                 Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Inclure les points d'eau OpenStreetMap", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    Text("Inclure OpenStreetMap (eau, camping, services)", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Switch(osm, onOsm)
                 }
             }

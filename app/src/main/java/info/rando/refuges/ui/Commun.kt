@@ -49,6 +49,12 @@ fun Categorie.icone(): Int = when (this) {
     Categorie.BATIMENT -> R.drawable.ic_lu_warehouse
     Categorie.CIMETIERE -> R.drawable.ic_lu_church
     Categorie.NON_POTABLE -> R.drawable.ic_lu_droplet_off
+    Categorie.CAMPING -> R.drawable.ic_lu_caravan
+    Categorie.BIVOUAC -> R.drawable.ic_lu_tent_tree
+    Categorie.RAVITAILLEMENT -> R.drawable.ic_lu_shopping_basket
+    Categorie.DEA -> R.drawable.ic_lu_heart_pulse
+    Categorie.TOILETTES -> R.drawable.ic_lu_toilet
+    Categorie.GARE -> R.drawable.ic_lu_train_front
     Categorie.AUTRE -> R.drawable.ic_lu_map_pin
 }
 
@@ -92,6 +98,11 @@ fun FaitsPoint(p: Point, extra: String? = null) {
     val places = p.places ?: p.info("places")?.valeur?.takeIf { it != "Inconnu" }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (p.ferme) Fait(R.drawable.ic_lu_triangle_alert, "Fermé", MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer)
+        when (info.rando.refuges.util.Horaires.ouvert(p.info("horaires")?.valeur)) {
+            true -> Fait(R.drawable.ic_lu_clock, "Ouvert", Color(0xFF1B5E20), Color(0xFF2E7D32).copy(alpha = .14f))
+            false -> Fait(R.drawable.ic_lu_clock, "Fermé maintenant", MaterialTheme.colorScheme.onErrorContainer, MaterialTheme.colorScheme.errorContainer)
+            null -> {}
+        }
         p.alt?.let { Fait(R.drawable.ic_lu_mountain_snow, "$it m") }
         places?.let { Fait(R.drawable.ic_lu_bed_single, "$it pl.") }
         if (eau && p.categorie != Categorie.EAU) Fait(R.drawable.ic_lu_droplet, "Eau", Categorie.EAU.couleur, Categorie.EAU.couleur.copy(alpha = .12f))

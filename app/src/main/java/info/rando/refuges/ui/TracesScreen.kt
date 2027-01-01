@@ -36,6 +36,25 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
     val visibles by vm.tracesVisibles.collectAsStateWithLifecycle()
     var ouverte by remember { mutableStateOf<Trace?>(null) }
     var aSupprimer by remember { mutableStateOf<Trace?>(null) }
+    val enreg by vm.enregistrement.collectAsStateWithLifecycle()
+    val depart by vm.depart.collectAsStateWithLifecycle()
+    val pos by vm.position.collectAsStateWithLifecycle()
+    val boussole by vm.boussole.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var finEnreg by remember { mutableStateOf(false) }
+    // permissions : localisation (obligatoire) + notifications (Android 13+, pour voir l'enregistrement en cours)
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        val loc = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (loc) vm.demarrerEnregistrement() else vm.info("L'enregistrement a besoin de la localisation précise")
+    }
+    val demarrer = {
+        val demandes = buildList {
+            add(android.Manifest.permission.ACCESS_FINE_LOCATION); add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        permissions.launch(demandes.toTypedArray())
+    }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importerGpx) }
     val lancerImport = { importer.launch(arrayOf("application/gpx+xml", "application/octet-stream", "text/xml", "application/xml", "*/*")) }
 
@@ -44,7 +63,7 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
     } ?: Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
-        topBar = { LargeTopAppBar(title = { Text("Mes traces") }, colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
+        topBar = { LargeTopAppBar(title = { Text("Traces") }, colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background)) },
         floatingActionButton = {
             if (traces.isNotEmpty()) ExtendedFloatingActionButton(
                 onClick = lancerImport, shape = MaterialTheme.shapes.large,
@@ -53,18 +72,29 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
             )
         },
     ) { pad ->
-        if (traces.isEmpty()) Column(Modifier.padding(pad)) {
-            EtatVide(R.drawable.ic_lu_route, "Aucune trace pour l'instant",
-                "Importez un fichier GPX (itinéraire préparé, reçu par mail, exporté d'une montre…) pour l'afficher sur la carte, " +
-                    "voir distance et dénivelé, et trouver refuges et points d'eau le long du parcours.",
-                action = {
-                    Button(lancerImport, shape = MaterialTheme.shapes.medium) { Ico(R.drawable.ic_lu_file_up, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Importer un GPX") }
-                })
-            Text("Astuce : vous pouvez aussi ouvrir un .gpx depuis votre gestionnaire de fichiers. Supprimez la trace après la rando avec la corbeille.",
-                Modifier.padding(horizontal = 32.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        }
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item {
+                BlocEnregistrement(enreg, onDemarrer = demarrer, onPause = vm::pauseEnregistrement,
+                    onReprendre = vm::reprendreEnregistrement, onArreter = { finEnreg = true })
+            }
+            item {
+                val d = depart
+                if (d != null) CarteRetourDepart(d, pos, boussole, cheminM = if (enreg.actif) enreg.distance else null,
+                    onCarte = { versCarte(d.lat, d.lon) }, onNaviguer = { naviguerVers(ctx, d.lat, d.lon, "Point de départ") },
+                    onEffacer = if (enreg.actif) null else vm::effacerDepart)
+                else OutlinedButton(vm::definirDepartIci, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                    Ico(R.drawable.ic_lu_flag, taille = 16.dp); Spacer(Modifier.width(8.dp)); Text("Mémoriser mon point de départ ici")
+                }
+            }
+            if (traces.isNotEmpty()) item { TitreSection("Mes traces", R.drawable.ic_lu_route, Modifier.padding(top = 8.dp)) }
+            if (traces.isEmpty()) item {
+                EtatVide(R.drawable.ic_lu_route, "Aucune trace importée",
+                    "Importez un fichier GPX (itinéraire préparé, reçu par mail, exporté d'une montre…) pour l'afficher sur la carte, " +
+                        "voir distance et dénivelé, et trouver refuges et points d'eau le long du parcours.",
+                    action = {
+                        Button(lancerImport, shape = MaterialTheme.shapes.medium) { Ico(R.drawable.ic_lu_file_up, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Importer un GPX") }
+                    })
+            }
             items(traces, key = { it.id }) { t ->
                 val s = remember(t.id) { Geo.stats(t.points) }
                 Surface(Modifier.fillMaxWidth().clickableSimple { ouverte = t }, shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
@@ -88,12 +118,17 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
         }
     }
 
+    if (finEnreg) DialogueFinEnregistrement(enreg,
+        onEnregistrer = { nom -> finEnreg = false; vm.terminerEnregistrement(nom) },
+        onAbandonner = { finEnreg = false; vm.terminerEnregistrement(null) },
+        onContinuer = { finEnreg = false })
+
     aSupprimer?.let { t ->
         AlertDialog(
             onDismissRequest = { aSupprimer = null },
             icon = { Ico(R.drawable.ic_lu_trash_2) },
             title = { Text("Supprimer la trace ?") },
-            text = { Text("« ${t.nom} » sera retirée de Taku. Le fichier d'origine n'est pas modifié.") },
+            text = { Text("« ${t.nom} » sera retirée de l'application. Le fichier d'origine n'est pas modifié.") },
             confirmButton = {
                 TextButton({ vm.supprimerTrace(t); aSupprimer = null; if (ouverte?.id == t.id) ouverte = null },
                     colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Supprimer") }

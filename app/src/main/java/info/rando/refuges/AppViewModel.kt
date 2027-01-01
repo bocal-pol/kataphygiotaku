@@ -37,7 +37,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val boussole = MutableStateFlow<Float?>(null)
 
     /** Catégories affichées (filtres). */
-    val filtres = MutableStateFlow(Categorie.entries.toSet())
+    val filtres = MutableStateFlow(Categorie.entries.toSet() - Categorie.SERVICES)
 
     val pointsCarte = MutableStateFlow<List<Point>>(emptyList())
     val osmCarte = MutableStateFlow<List<Point>>(emptyList())
@@ -67,11 +67,29 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val selection = MutableStateFlow<Point?>(null)
     /** Fiche demandée depuis le widget. */
     val ficheDemandee = MutableStateFlow<Int?>(null)
+    /** Onglet demandé depuis une notification (ex. « traces »). */
+    val ongletDemande = MutableStateFlow<String?>(null)
+
+    /** Point de départ pour « Me ramener au départ ». */
+    val depart = info.rando.refuges.util.Depart.depart
+    val enregistrement = info.rando.refuges.enregistrement.Enregistrement.etat
+    private var departAuto = false
 
     private val _hors = MutableStateFlow(false)
     val modeHorsLigne = _hors.asStateFlow()
 
     init {
+        info.rando.refuges.util.Depart.charger(app)
+        // le premier point enregistré devient le point de départ
+        viewModelScope.launch {
+            enregistrement.collect { e ->
+                if (departAuto && e.points.isNotEmpty()) {
+                    departAuto = false
+                    val p = e.points.first()
+                    info.rando.refuges.util.Depart.definir(getApplication(), p.lat, p.lon, "Début de l'enregistrement")
+                }
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             val t = store.traces()
             traces.value = t
@@ -113,9 +131,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         derniereZone = b to zoom
         jobOsm?.cancel()
         if (!coucheOsm.value) { osmCarte.value = emptyList(); etatOsm.value = null; return }
-        if (zoom < 11.5) { osmCarte.value = emptyList(); etatOsm.value = "💧 Zoomez pour voir les points d'eau"; return }
+        if (zoom < 11.5) { osmCarte.value = emptyList(); etatOsm.value = "💧 Zoomez pour voir l'eau et les services"; return }
         val tuiles = tuilesDe(b, (b.sud + b.nord) / 2, (b.ouest + b.est) / 2)
-        if (tuiles.size > 16) { etatOsm.value = "💧 Zoomez pour voir les points d'eau"; return }
+        if (tuiles.size > 16) { etatOsm.value = "💧 Zoomez pour voir l'eau et les services"; return }
         jobOsm = viewModelScope.launch {
             delay(300)
             chargerTuiles(tuiles) { pts -> osmCarte.value = pts }
@@ -139,7 +157,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         maj(dispo())
         if (manquantes.isEmpty()) { etatOsm.value = "💧 ${dispo().size} points OSM"; return }
         var erreurs = 0; var faites = tuiles.size - manquantes.size
-        etatOsm.value = "💧 Chargement des points d'eau… $faites/${tuiles.size}"
+        etatOsm.value = "💧 Chargement des points OSM… $faites/${tuiles.size}"
         kotlinx.coroutines.coroutineScope {
             manquantes.forEach { t ->
                 launch {
@@ -152,12 +170,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     } finally { limiteOsm.release() }
                     faites++
                     maj(dispo())
-                    etatOsm.value = "💧 Chargement des points d'eau… $faites/${tuiles.size}"
+                    etatOsm.value = "💧 Chargement des points OSM… $faites/${tuiles.size}"
                 }
             }
         }
         etatOsm.value = if (erreurs == 0) "💧 ${dispo().size} points OSM"
-            else "⚠ Points d'eau : serveur OSM indisponible ($erreurs zone(s)) – toucher pour réessayer"
+            else "⚠ OpenStreetMap : serveur indisponible ($erreurs zone(s)) – toucher pour réessayer"
     }
 
     private fun locaux(b: Bbox): List<Point> =
@@ -326,6 +344,51 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         tracesVisibles.update { it - t.id }
         info("Trace « ${t.nom} » supprimée")
     }
+
+    // ------------------------------------------------------------ enregistrement et retour au départ
+
+    fun demarrerEnregistrement() {
+        val ctx = getApplication<Application>()
+        departAuto = true
+        try { info.rando.refuges.enregistrement.EnregistrementService.demarrer(ctx) }
+        catch (e: Exception) { info.rando.refuges.enregistrement.Enregistrement.terminer(ctx); info("Impossible de lancer l'enregistrement : ${e.message}"); return }
+        info("Enregistrement démarré : il continue écran éteint")
+    }
+
+    fun pauseEnregistrement() = info.rando.refuges.enregistrement.EnregistrementService.pause(getApplication())
+    fun reprendreEnregistrement() = info.rando.refuges.enregistrement.EnregistrementService.reprendre(getApplication())
+
+    /** Arrête l'enregistrement ; [nom] null = abandon sans sauvegarde. */
+    fun terminerEnregistrement(nom: String?) {
+        val ctx = getApplication<Application>()
+        info.rando.refuges.enregistrement.EnregistrementService.arreter(ctx)
+        departAuto = false
+        val e = info.rando.refuges.enregistrement.Enregistrement.terminer(ctx)
+        if (nom == null) { info("Enregistrement abandonné"); return }
+        if (e.points.size < 2) { info("Trace trop courte : rien à enregistrer"); return }
+        viewModelScope.launch {
+            try {
+                val gpx = info.rando.refuges.enregistrement.Enregistrement.gpx(nom, e.points)
+                val t = withContext(Dispatchers.IO) { store.ajouterTrace(gpx, "$nom.gpx") }
+                traces.value = listOf(t) + traces.value
+                tracesVisibles.update { it + t.id }
+                info("Trace « $nom » enregistrée (${Geo.formatDistance(e.distance)})")
+            } catch (ex: Exception) { info("Échec de l'enregistrement : ${ex.message}") }
+        }
+    }
+
+    fun definirDepartIci() {
+        val p = position.value ?: run { info("Position GPS pas encore disponible"); return }
+        info.rando.refuges.util.Depart.definir(getApplication(), p.latitude, p.longitude, "Point de départ")
+        info("Point de départ mémorisé")
+    }
+
+    fun definirDepart(lat: Double, lon: Double) {
+        info.rando.refuges.util.Depart.definir(getApplication(), lat, lon, "Point de départ")
+        info("Point de départ mémorisé")
+    }
+
+    fun effacerDepart() { info.rando.refuges.util.Depart.effacer(getApplication()); info("Point de départ effacé") }
 
     fun basculerTrace(id: String) = tracesVisibles.update { if (id in it) it - id else it + id }
 

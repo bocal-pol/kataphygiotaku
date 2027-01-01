@@ -20,6 +20,8 @@ import org.osmdroid.config.Configuration
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    companion object { const val EXTRA_ONGLET = "onglet" }
+
     private val vm: AppViewModel by viewModels()
 
     private val demandePermission = registerForActivityResult(
@@ -49,6 +51,9 @@ class MainActivity : ComponentActivity() {
                 Position.boussole(this@MainActivity).collect { vm.boussole.value = it }
             }
         }
+        // Enregistrement interrompu (application fermée par le système) : on le reprend
+        if (info.rando.refuges.enregistrement.Enregistrement.restaurer(this) && aPermission())
+            runCatching { info.rando.refuges.enregistrement.EnregistrementService.lancer(this) }
         gererIntent(intent)
         setContent { App(vm) }
     }
@@ -60,6 +65,7 @@ class MainActivity : ComponentActivity() {
 
     private fun gererIntent(i: Intent?) {
         if (i?.action == Intent.ACTION_VIEW) i.data?.let { vm.importerGpx(it); i.data = null }
+        i?.getStringExtra(EXTRA_ONGLET)?.let { vm.ongletDemande.value = it; i.removeExtra(EXTRA_ONGLET) }
         val id = i?.getIntExtra(TakuWidget.EXTRA_POINT, 0) ?: 0
         if (id != 0) { vm.ouvrirFicheId(id); vm.ficheDemandee.value = id; i?.removeExtra(TakuWidget.EXTRA_POINT) }
     }

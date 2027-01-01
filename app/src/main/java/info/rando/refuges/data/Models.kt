@@ -13,9 +13,17 @@ enum class Categorie(val ids: Set<Int>, val label: String, val lettre: String, v
     BATIMENT(setOf(28), "Bâtiment à investiguer", "B", Color(0xFF546E7A)),
     CIMETIERE(setOf(-1), "Cimetière (robinet probable)", "✝", Color(0xFF5D7F6B)),
     NON_POTABLE(setOf(-2), "Eau non potable", "e", Color(0xFF78909C)),
+    CAMPING(setOf(-3), "Camping", "⛺", Color(0xFF00796B)),
+    BIVOUAC(setOf(-4), "Aire de bivouac", "b", Color(0xFF827717)),
+    RAVITAILLEMENT(setOf(-5), "Ravitaillement", "€", Color(0xFFAD1457)),
+    DEA(setOf(-6), "Défibrillateur (DEA)", "♥", Color(0xFF00A651)),
+    TOILETTES(setOf(-7), "Toilettes publiques", "WC", Color(0xFF00ACC1)),
+    GARE(setOf(-8), "Gare", "G", Color(0xFF283593)),
     AUTRE(emptySet(), "Autre", "•", Color(0xFF424242));
 
     companion object {
+        /** Services (commerces, DEA, toilettes, gares) : masqués par défaut sur la carte pour ne pas la surcharger en ville. */
+        val SERVICES = setOf(RAVITAILLEMENT, DEA, TOILETTES, GARE)
         fun of(typeId: Int): Categorie = entries.firstOrNull { typeId in it.ids } ?: AUTRE
     }
 }

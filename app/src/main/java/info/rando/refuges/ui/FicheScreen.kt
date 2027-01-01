@@ -261,12 +261,17 @@ private fun iconeEquipement(cle: String): Int = when (cle) {
     "manque_un_mur" -> R.drawable.ic_lu_triangle_alert
     "horaires" -> R.drawable.ic_lu_clock
     "saison" -> R.drawable.ic_lu_snowflake
+    "emplacement" -> R.drawable.ic_lu_map_pin
+    "interieur" -> R.drawable.ic_lu_house
+    "tentes" -> R.drawable.ic_lu_tent
+    "site" -> R.drawable.ic_lu_external_link
     else -> R.drawable.ic_lu_info
 }
 
 @Composable
 private fun Equipement(i: InfoComp, modifier: Modifier) {
-    val oui = i.valeur == "Oui"; val non = i.valeur == "Non"; val inconnu = i.valeur == "Inconnu"
+    val ouvert = if (i.cle == "horaires") info.rando.refuges.util.Horaires.ouvert(i.valeur) else null
+    val oui = i.valeur == "Oui" || ouvert == true; val non = i.valeur == "Non" || ouvert == false; val inconnu = i.valeur == "Inconnu"
     // « Manque un mur : Oui » est une mauvaise nouvelle
     val bon = if (i.cle == "manque_un_mur") non else oui
     val ext = LocalExtras.current
@@ -286,6 +291,7 @@ private fun Equipement(i: InfoComp, modifier: Modifier) {
         Column(Modifier.weight(1f)) {
             Text(i.nom, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
             Text(if (inconnu) "Non renseigné" else i.valeur, style = MaterialTheme.typography.labelLarge, color = coul, maxLines = 3)
+            ouvert?.let { Text(if (it) "Ouvert maintenant" else "Fermé maintenant", style = MaterialTheme.typography.labelSmall, color = coul) }
         }
     }
 }

@@ -23,7 +23,7 @@ import org.junit.Test
 
 /** Enregistre les captures en pleine résolution (1080×1920) pour la fiche Play Store. */
 class PleineTaille(private val nuit: Boolean) : app.cash.paparazzi.SnapshotHandler {
-    private val ordre = listOf("autour", "fiche", "securite", "apropos")
+    private val ordre = listOf("autour", "fiche", "enregistrement", "securite")
     override fun newFrameHandler(snapshot: app.cash.paparazzi.Snapshot, frameCount: Int, fps: Int) = object : app.cash.paparazzi.SnapshotHandler.FrameHandler {
         override fun handle(image: java.awt.image.BufferedImage) {
             val nom = snapshot.testName.methodName
@@ -78,7 +78,19 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
             favori = true, pos = pos, boussole = null, {}, {}, {}, {}, {}, {}, {})
     }
 
-    @Test fun securite() = ecran { SecuriteContenu(pos, 78, {}, {}, {}, {}) }
+    val dea by lazy { Api.parseOsm("""{"elements":[{"type":"node","id":13,"lat":45.349,"lon":6.645,"tags":{"emergency":"defibrillator","name":"DEA – Mairie","defibrillator:location":"Façade de la mairie, à gauche de l'entrée"}}]}""").first() }
+
+    @Test fun securite() = ecran { SecuriteContenu(pos, 78, {}, {}, {}, {}, dea = dea) }
+
+    @Test fun enregistrement() = ecran {
+        val pts = (0 until 40).map { info.rando.refuges.enregistrement.PtEnreg(45.33 + it * 0.0004, 6.62 + it * 0.0003, 1500.0 + it * 8, it * 60_000L) }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Traces", style = MaterialTheme.typography.headlineMedium)
+            BlocEnregistrement(info.rando.refuges.enregistrement.EtatEnreg(actif = true, points = pts, distance = 4230.0, dPlus = 312.0, dMoins = 20.0, dureeMs = 5_400_000), {}, {}, {}, {})
+            CarteRetourDepart(info.rando.refuges.util.PointDepart(45.33, 6.62, 1_767_268_800_000, "Début de l'enregistrement"), pos, null, 4230.0, {}, {}, null)
+            BlocEnregistrement(info.rando.refuges.enregistrement.EtatEnreg(), {}, {}, {}, {})
+        }
+    }
 
     @Test fun apropos() = ecran { AProposContenu({}, {}, null, null, {}) }
 
@@ -88,7 +100,7 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                     Row(Modifier.fillMaxWidth().padding(16.dp)) { Ico(R.drawable.ic_lu_search); Spacer(Modifier.width(12.dp)); Text("Rechercher un refuge, un lieu…", color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.weight(1f)); Ico(R.drawable.ic_lu_layers) }
                 }
-                FiltresRapides(Categorie.entries.toSet() - Categorie.CIMETIERE - Categorie.PASSAGE) {}
+                FiltresRapides(Categorie.entries.toSet() - Categorie.SERVICES - Categorie.PASSAGE + Categorie.RAVITAILLEMENT) {}
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pilule(null, "36 points OSM") }
             }
             Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(12.dp)) {
@@ -123,14 +135,18 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
 
     @Test fun marqueurs() {
         val ctx = paparazzi.context
-        val ligne = android.widget.LinearLayout(ctx).apply { setBackgroundColor(0xFFE8EBD9.toInt()); setPadding(30, 30, 30, 30) }
-        listOf(wri[0], osm.first { it.categorie == Categorie.EAU }, osm.first { it.categorie == Categorie.CIMETIERE }).forEach { p ->
-            ligne.addView(android.widget.ImageView(ctx).apply { setImageDrawable(IconesCarte.pour(ctx, p)); setPadding(12, 0, 12, 0) })
+        val col = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL; setBackgroundColor(0xFFE8EBD9.toInt()); setPadding(30, 30, 30, 30) }
+        Categorie.entries.chunked(6).forEach { groupe ->
+            val ligne = android.widget.LinearLayout(ctx).apply { setPadding(0, 12, 0, 12) }
+            groupe.forEach { c ->
+                val cell = android.widget.LinearLayout(ctx).apply { orientation = android.widget.LinearLayout.VERTICAL; gravity = android.view.Gravity.CENTER_HORIZONTAL }
+                cell.addView(android.widget.ImageView(ctx).apply { setImageDrawable(IconesCarte.epingle(ctx, c.couleur.value.shr(32).toInt(), c.icone())) })
+                cell.addView(android.widget.TextView(ctx).apply { text = c.label.substringBefore(" (").take(14); textSize = 9f; setTextColor(0xFF333333.toInt()) })
+                ligne.addView(cell, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            col.addView(ligne)
         }
-        Categorie.entries.forEach { c ->
-            ligne.addView(android.widget.ImageView(ctx).apply { setImageDrawable(IconesCarte.epingle(ctx, c.couleur.hashCode().let { c.couleur.value.shr(32).toInt() }, c.icone())); setPadding(6, 0, 6, 0) })
-        }
-        paparazzi.snapshot(ligne)
+        paparazzi.snapshot(col)
     }
 
     @Test fun icone() {

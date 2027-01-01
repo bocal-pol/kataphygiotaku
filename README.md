@@ -27,6 +27,13 @@ Android 8.0 minimum.
 - **Traces GPX** : import (bouton ou « ouvrir avec » depuis un fichier), affichage sur la carte, distance, D+/D-,
   profil altimétrique, temps de marche estimé, « suis-je sur la trace ? », refuges et points d'eau le long
   du parcours (avec le km). **Suppression** d'une trace avec la corbeille (le fichier d'origine n'est pas touché).
+- **Enregistrement de trace** : service de premier plan (continue écran éteint, notification avec pause), distance, durée,
+  D+/D-, sauvegarde au fil de l'eau (reprise si l'application est tuée), export GPX horodaté.
+- **Retour au départ** : point de départ mémorisé (début d'enregistrement, « ici », ou appui long sur la carte),
+  flèche boussole, distance à vol d'oiseau et par le chemin suivi, navigation.
+- **Services OpenStreetMap** : campings, aires de bivouac, ravitaillement (boulangeries, épiceries, supermarchés… avec
+  « ouvert maintenant » d'après `opening_hours`), défibrillateurs (DEA le plus proche dans Sécurité), toilettes publiques, gares.
+  Les services sont masqués par défaut sur la carte (filtres Ravito, DEA, WC, Gares).
 - **Favoris & hors ligne** : favoris consultables sans réseau, téléchargement des points d'une zone
   ou d'un massif entier, téléchargement de la carte d'une zone (IGN/SwissTopo), export GPX.
 - **Sécurité** : appel 112, position à dicter/envoyer par SMS, coucher du soleil, batterie,

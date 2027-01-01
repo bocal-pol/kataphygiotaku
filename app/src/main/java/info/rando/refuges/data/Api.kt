@@ -141,13 +141,17 @@ class Api(cacheDir: File) {
             "node[amenity=water_point]($bb);" +
             "node[amenity=fountain][drinking_water=yes]($bb);" +
             "node[\"drinking_water:refill\"=yes]($bb);" +
-            "node[amenity=toilets][drinking_water=yes]($bb);" +
+            "nw[amenity=toilets]($bb);" +
+            "nw[tourism=camp_site]($bb);" +
+            "nw[shop~\"^(bakery|convenience|supermarket|general|greengrocer|farm|deli|butcher)$\"]($bb);" +
+            "node[emergency=defibrillator]($bb);" +
+            "node[railway~\"^(station|halt)$\"][station!=subway]($bb);" +
             "way[landuse=cemetery]($bb);" +
             "way[amenity=grave_yard]($bb);" +
             "node[amenity=shelter]($bb);" +
             "nw[tourism=wilderness_hut]($bb);" +
             "nw[tourism=alpine_hut]($bb);" +
-            ");out tags center 2000;"
+            ");out tags center 4000;"
         var derniere: IOException? = null
         // on commence par le dernier serveur qui a fonctionné
         val ordre = OVERPASS.sortedByDescending { it == serveurOsm }
@@ -253,7 +257,19 @@ class Api(cacheDir: File) {
                     cimetiere -> -1 to "Cimetière"
                     eau && potable == "no" -> -2 to "Eau non potable"
                     tag("drinking_water:refill") == "yes" -> 23 to "Recharge de gourde (commerce)"
-                    tag("amenity") == "toilets" -> 23 to "Toilettes publiques (eau potable)"
+                    tag("amenity") == "toilets" && potable == "yes" -> 23 to "Toilettes publiques (eau potable)"
+                    tag("amenity") == "toilets" -> -7 to "Toilettes publiques"
+                    tag("tourism") == "camp_site" && (tag("backcountry") == "yes" || tag("camp_site") in setOf("basic", "backcountry") ||
+                        (tag("fee") == "no" && tag("capacity")?.toIntOrNull()?.let { it <= 10 } == true)) -> -4 to "Aire de bivouac"
+                    tag("tourism") == "camp_site" -> -3 to "Camping"
+                    tag("shop") != null -> -5 to when (tag("shop")) {
+                        "bakery" -> "Boulangerie"; "convenience" -> "Supérette"; "supermarket" -> "Supermarché"
+                        "greengrocer" -> "Primeur"; "farm" -> "Vente à la ferme"; "deli" -> "Épicerie fine"
+                        "butcher" -> "Boucherie"; else -> "Épicerie"
+                    }
+                    tag("emergency") == "defibrillator" -> -6 to "Défibrillateur (DEA)"
+                    tag("railway") == "halt" -> -8 to "Halte ferroviaire"
+                    tag("railway") == "station" -> -8 to "Gare"
                     tag("amenity") == "drinking_water" -> 23 to "Fontaine d'eau potable"
                     tag("amenity") == "fountain" -> 23 to "Fontaine (eau potable)"
                     tag("natural") == "spring" -> 23 to "Source"
@@ -273,6 +289,12 @@ class Api(cacheDir: File) {
                         potable == "conditional" -> add(InfoComp("potable", "Eau potable", "Sous conditions"))
                         eau -> add(InfoComp("potable", "Eau potable", "Non indiqué – à traiter par précaution"))
                     }
+                    tag("defibrillator:location")?.let { add(InfoComp("emplacement", "Emplacement", it)) }
+                    tag("indoor")?.let { add(InfoComp("interieur", "À l'intérieur", if (it == "yes") "Oui (accès selon horaires du bâtiment)" else if (it == "no") "Non (accessible en extérieur)" else it)) }
+                    tag("tents")?.let { add(InfoComp("tentes", "Tentes", if (it == "yes") "Autorisées" else if (it == "no") "Non" else it)) }
+                    tag("toilets:disposal")?.let { add(InfoComp("wc", "Type", it)) }
+                    tag("wheelchair")?.let { add(InfoComp("pmr", "Accès fauteuil", if (it == "yes") "Oui" else if (it == "no") "Non" else it)) }
+                    tag("website")?.let { add(InfoComp("site", "Site web", it)) }
                     tag("seasonal")?.let { add(InfoComp("saison", "Saisonnier", if (it == "yes") "Oui (coupé en hiver ?)" else it)) }
                     tag("opening_hours")?.let { add(InfoComp("horaires", "Horaires", it)) }
                     tag("fee")?.let { add(InfoComp("payant", "Payant", if (it == "no") "Non" else if (it == "yes") "Oui" else it)) }

@@ -3,6 +3,7 @@ package info.rando.refuges.ui
 import android.content.Context
 import android.graphics.Color as AColor
 import android.graphics.Paint
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -74,6 +75,9 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
     val cible by vm.cible.collectAsStateWithLifecycle()
     val horsLigne by vm.modeHorsLigne.collectAsStateWithLifecycle()
     val etatOsm by vm.etatOsm.collectAsStateWithLifecycle()
+    val enreg by vm.enregistrement.collectAsStateWithLifecycle()
+    val depart by vm.depart.collectAsStateWithLifecycle()
+    var departChoisi by remember { mutableStateOf(false) }
 
     var fond by remember { mutableIntStateOf(prefs.getInt("fond", 0).coerceIn(0, Tuiles.fonds.lastIndex)) }
     var pentes by remember { mutableStateOf(prefs.getBoolean("pentes", false)) }
@@ -85,6 +89,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
     val dossierTraces = remember { FolderOverlay() }
     val dossierPoints = remember { FolderOverlay() }
     val dossierOsm = remember { FolderOverlay() }
+    val dossierEnreg = remember { FolderOverlay() }
     val couchePentes = remember {
         TilesOverlay(MapTileProviderBasic(ctx.applicationContext, Tuiles.pentes), ctx.applicationContext).apply {
             loadingBackgroundColor = AColor.TRANSPARENT; loadingLineColor = AColor.TRANSPARENT
@@ -99,12 +104,13 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
             controller.setZoom(prefs.getFloat("zoom", 7f).toDouble())
             controller.setCenter(GeoPoint(prefs.getFloat("lat", 45.3f).toDouble(), prefs.getFloat("lon", 6.4f).toDouble()))
             overlays.add(MapEventsOverlay(object : MapEventsReceiver {
-                override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean { vm.selection.value = null; clic = null; massifChoisi = null; return false }
+                override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean { vm.selection.value = null; clic = null; massifChoisi = null; departChoisi = false; return false }
                 override fun longPressHelper(p: GeoPoint): Boolean { clic = ClicCarte(p.latitude, p.longitude); vm.selection.value = null; return true }
             }))
             overlays.add(dossierMassifs)
             overlays.add(dossierTraces)
             overlays.add(dossierOsm)
+            overlays.add(dossierEnreg)
             overlays.add(dossierPoints)
             overlays.add(ScaleBarOverlay(this).apply { setAlignBottom(true); setAlignRight(false) })
             overlays.add(MyLocationNewOverlay(GpsMyLocationProvider(ctx), this).apply { enableMyLocation() })
@@ -199,6 +205,30 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         }
         carte.invalidate()
     }
+    // Trace en cours d'enregistrement + point de départ
+    val ligneEnreg = remember {
+        Polyline(carte).apply {
+            outlinePaint.color = CouleurEnreg.toArgb(); outlinePaint.strokeWidth = 11f
+            outlinePaint.strokeCap = Paint.Cap.ROUND; outlinePaint.strokeJoin = Paint.Join.ROUND
+            setOnClickListener { _, _, _ -> vm.info("Trace en cours : ${Geo.formatDistance(enreg.distance)}"); true }
+        }
+    }
+    LaunchedEffect(enreg.points.size, depart) {
+        dossierEnreg.items.clear()
+        if (enreg.points.size >= 2) {
+            ligneEnreg.setPoints(enreg.points.map { GeoPoint(it.lat, it.lon) })
+            dossierEnreg.add(ligneEnreg)
+        }
+        depart?.let { d ->
+            dossierEnreg.add(Marker(carte).apply {
+                position = GeoPoint(d.lat, d.lon); title = d.libelle
+                icon = IconesCarte.epingle(ctx, android.graphics.Color.rgb(33, 33, 33), R.drawable.ic_lu_flag)
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM); setInfoWindow(null)
+                setOnMarkerClickListener { _, _ -> departChoisi = true; vm.selection.value = null; clic = null; true }
+            })
+        }
+        carte.invalidate()
+    }
     // Massifs
     LaunchedEffect(coucheMassifs) { if (coucheMassifs) vm.chargerMassifs() }
     LaunchedEffect(massifs, coucheMassifs) {
@@ -232,6 +262,12 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
                 })
             FiltresRapides(filtres) { vm.filtres.value = it }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (enreg.actif) Pilule(R.drawable.ic_lu_circle_dot, (if (enreg.pause) "En pause · " else "") + Geo.formatDistance(enreg.distance),
+                    alerte = true, onClick = { vm.ongletDemande.value = "traces" })
+                depart?.let { d -> pos?.let { p ->
+                    Pilule(R.drawable.ic_lu_flag, "Départ " + Geo.formatDistance(Geo.distance(p.latitude, p.longitude, d.lat, d.lon)),
+                        onClick = { departChoisi = true; vm.selection.value = null; clic = null; carte.controller.animateTo(GeoPoint(d.lat, d.lon), maxOf(carte.zoomLevelDouble, 14.0), 600L) })
+                } }
                 if (horsLigne) Pilule(R.drawable.ic_lu_cloud_off, "Hors ligne")
                 if (chargement) Pilule(null, "Chargement…", chargement = true)
                 etatOsm?.let { e -> Pilule(null, e.removePrefix("💧 ").removePrefix("⚠ "), alerte = e.startsWith("⚠"), onClick = { vm.rechargerOsm() }) }
@@ -240,7 +276,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         }
 
         // Boutons flottants
-        Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (selection != null || clic != null || massifChoisi != null) 196.dp else 16.dp),
+        Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (selection != null || clic != null || massifChoisi != null || departChoisi) 196.dp else 16.dp),
             horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp) {
                 Column {
@@ -265,7 +301,12 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         val cc = clic
         val mc = massifChoisi
         Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
+            val dc = depart
             when {
+                departChoisi && dc != null -> CarteRetourDepart(dc, pos, boussole, cheminM = if (enreg.actif) enreg.distance else null,
+                    onCarte = { carte.controller.animateTo(GeoPoint(dc.lat, dc.lon), maxOf(carte.zoomLevelDouble, 15.0), 600L) },
+                    onNaviguer = { naviguerVers(ctx, dc.lat, dc.lon, "Point de départ") },
+                    onEffacer = if (enreg.actif) null else ({ vm.effacerDepart(); departChoisi = false }))
                 s != null -> CarteResume {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Pastille(s, 52.dp)
@@ -301,6 +342,9 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
                         OutlinedButton({ naviguerVers(ctx, cc.lat, cc.lon, "Point") }, Modifier.weight(1f), shape = MaterialTheme.shapes.medium) {
                             Ico(R.drawable.ic_lu_navigation_2, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Y aller")
                         }
+                    }
+                    TextButton({ vm.definirDepart(cc.lat, cc.lon); clic = null }, contentPadding = PaddingValues(0.dp)) {
+                        Ico(R.drawable.ic_lu_flag, taille = 16.dp); Spacer(Modifier.width(6.dp)); Text("Définir comme point de départ")
                     }
                 }
                 mc != null -> CarteResume {
@@ -358,6 +402,11 @@ private val groupes = listOf(
     Triple("Refuges", R.drawable.ic_lu_house, setOf(Categorie.REFUGE, Categorie.GITE)),
     Triple("Eau", R.drawable.ic_lu_droplet, setOf(Categorie.EAU, Categorie.NON_POTABLE)),
     Triple("Cimetières", R.drawable.ic_lu_church, setOf(Categorie.CIMETIERE)),
+    Triple("Camping", R.drawable.ic_lu_tent_tree, setOf(Categorie.CAMPING, Categorie.BIVOUAC)),
+    Triple("Ravito", R.drawable.ic_lu_shopping_basket, setOf(Categorie.RAVITAILLEMENT)),
+    Triple("DEA", R.drawable.ic_lu_heart_pulse, setOf(Categorie.DEA)),
+    Triple("WC", R.drawable.ic_lu_toilet, setOf(Categorie.TOILETTES)),
+    Triple("Gares", R.drawable.ic_lu_train_front, setOf(Categorie.GARE)),
     Triple("Passages", R.drawable.ic_lu_triangle_alert, setOf(Categorie.PASSAGE)),
 )
 
@@ -444,7 +493,7 @@ private fun PanneauCalques(
                 }
             }
             TitreSection("Couches", R.drawable.ic_lu_layers)
-            LigneInterrupteur("Points d'eau OpenStreetMap", "Fontaines, sources, robinets, cimetières", coucheOsm) { vm.coucheOsm.value = it }
+            LigneInterrupteur("Couche OpenStreetMap", "Eau, cimetières, camping, ravitaillement, DEA, toilettes, gares", coucheOsm) { vm.coucheOsm.value = it }
             LigneInterrupteur("Pentes de plus de 30°", "IGN – utile pour le risque d'avalanche", pentes, onPentes)
             LigneInterrupteur("Contours des massifs", "refuges.info", coucheMassifs) { vm.coucheMassifs.value = it }
             TitreSection("Points affichés", R.drawable.ic_lu_list_filter, action = {

@@ -25,20 +25,25 @@ import info.rando.refuges.util.Geo
 import kotlin.math.roundToInt
 
 @Composable
-fun SecuriteScreen(vm: AppViewModel, onAPropos: () -> Unit = {}) {
+fun SecuriteScreen(vm: AppViewModel, onAPropos: () -> Unit = {}, onFiche: (info.rando.refuges.data.Point) -> Unit = {}) {
     val pos by vm.position.collectAsStateWithLifecycle()
+    val proches by vm.proches.collectAsStateWithLifecycle()
+    val boussole by vm.boussole.collectAsStateWithLifecycle()
+    LaunchedEffect(pos != null) { if (pos != null && proches.isEmpty()) vm.chargerProches() }
+    val dea = proches.firstOrNull { it.categorie == info.rando.refuges.data.Categorie.DEA }
     val ctx = LocalContext.current
     val batterie = remember { (ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as BatteryManager).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) }
     SecuriteContenu(pos, batterie,
         appeler = { num -> ctx.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + num.replace(" ", "")))) },
         sms = { t -> ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:")).putExtra("sms_body", t)) },
         partager = { t -> partagerTexte(ctx, t) },
-        lien = { u -> ouvrirLien(ctx, u) }, onAPropos = onAPropos)
+        lien = { u -> ouvrirLien(ctx, u) }, onAPropos = onAPropos, dea = dea, boussole = boussole, onDea = onFiche)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SecuriteContenu(pos: Location?, batterie: Int, appeler: (String) -> Unit, sms: (String) -> Unit, partager: (String) -> Unit, lien: (String) -> Unit, onAPropos: () -> Unit = {}) {
+fun SecuriteContenu(pos: Location?, batterie: Int, appeler: (String) -> Unit, sms: (String) -> Unit, partager: (String) -> Unit, lien: (String) -> Unit, onAPropos: () -> Unit = {},
+                    dea: info.rando.refuges.data.Point? = null, boussole: Float? = null, onDea: (info.rando.refuges.data.Point) -> Unit = {}) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LargeTopAppBar(title = { Text("Sécurité") }, actions = { IconButton(onAPropos) { Ico(R.drawable.ic_lu_info, desc = "À propos") } }, colors = TopAppBarDefaults.largeTopAppBarColors(containerColor = MaterialTheme.colorScheme.background))
         Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -53,6 +58,23 @@ fun SecuriteContenu(pos: Location?, batterie: Int, appeler: (String) -> Unit, sm
                         Text("Appeler le 112", style = MaterialTheme.typography.titleLarge)
                         Text("Urgences dans toute l'Europe, même sans carte SIM", style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = .9f))
                     }
+                }
+            }
+            // Défibrillateur le plus proche
+            if (pos != null) Bloc {
+                TitreSection("Défibrillateur le plus proche", R.drawable.ic_lu_heart_pulse)
+                if (dea == null) Text("Aucun DEA référencé dans OpenStreetMap à proximité. Les secours (112) peuvent vous guider vers le plus proche.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Row(Modifier.fillMaxWidth().clickableSimple { onDea(dea) }, verticalAlignment = Alignment.CenterVertically) {
+                    Pastille(dea)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(dea.nom, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+                        (dea.info("emplacement")?.valeur ?: dea.info("interieur")?.valeur)?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+                        }
+                    }
+                    DistanceFleche(pos, dea.lat, dea.lon, dea.alt, boussole)
                 }
             }
             // Ma position

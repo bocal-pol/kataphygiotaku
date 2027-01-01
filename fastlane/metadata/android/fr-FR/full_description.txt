@@ -6,6 +6,15 @@ Toutes les données de refuges.info : refuges gardés, cabanes non gardées, gî
 💧 POINTS D'EAU PARTOUT
 Les fontaines, robinets, sources et points d'eau d'OpenStreetMap, dans le monde entier. Les cimetières, qui ont souvent un robinet, sont signalés, tout comme l'eau déclarée non potable.
 
+⛺ CAMPING, RAVITAILLEMENT ET SERVICES
+Campings, aires de bivouac, boulangeries et épiceries (avec « ouvert maintenant » quand les horaires sont connus), défibrillateurs, toilettes publiques et gares pour rentrer.
+
+⏺️ ENREGISTREZ VOTRE RANDO
+Lancez l'enregistrement : il continue écran éteint. Distance, durée, dénivelé en direct, puis export GPX vers vos autres applis.
+
+↩️ RETOUR AU DÉPART
+Une flèche et la distance jusqu'à votre voiture ou au début de la rando, à vol d'oiseau et par le chemin suivi.
+
 🧭 AUTOUR DE MOI
 L'abri et l'eau les plus proches en tête de liste, une flèche qui suit la boussole, le dénivelé à faire. Rayon de 2 à 20 km.
 
@@ -19,12 +28,12 @@ Importez vos traces, visualisez-les sur la carte avec distance, dénivelé, prof
 Favoris, zones et massifs téléchargés, cartes IGN et swisstopo disponibles sans réseau.
 
 ☀️ MÉTÉO ET SÉCURITÉ
-Prévisions à 5 jours à l'altitude du refuge (isotherme 0 °C, rafales, neige), heure du coucher du soleil. Écran sécurité : appel du 112, position à envoyer par SMS, numéros utiles, bulletins avalanche.
+Prévisions à 5 jours à l'altitude du refuge (isotherme 0 °C, rafales, neige), heure du coucher du soleil. Écran sécurité : appel du 112, défibrillateur le plus proche, position à envoyer par SMS, numéros utiles, bulletins avalanche.
 
 📱 WIDGET
 L'abri et le point d'eau les plus proches directement sur l'écran d'accueil.
 
 🔒 RESPECT DE LA VIE PRIVÉE
-Gratuit, sans publicité, sans compte, sans traceur. Votre position reste sur votre téléphone.
+Gratuit, sans publicité, sans compte, sans traceur. Votre position et vos traces restent sur votre téléphone.
 
 Données : refuges.info (CC BY-SA), © les contributeurs OpenStreetMap (ODbL), Open-Meteo, IGN, swisstopo, OpenTopoMap. Les informations sont fournies par des bénévoles : vérifiez toujours sur place.

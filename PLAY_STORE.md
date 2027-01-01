@@ -53,6 +53,13 @@ avec d'autres utilisateurs : **Non**. Achats numériques : **Non**. → Classifi
 
 **Application d'actualités / gouvernementale / santé / finance** → Non.
 
+**Autorisations de service de premier plan** (depuis la version 1.2) — type **Localisation** :
+- Fonctionnalité : « Enregistrement d'une trace de randonnée lancé par l'utilisateur ; la position est suivie écran éteint pour mesurer distance et dénivelé, avec une notification permanente et un bouton pause. »
+- Google demande une **courte vidéo** (lien YouTube non répertorié) : filmer l'écran → onglet Traces → « Démarrer l'enregistrement » → la notification apparaît → écran éteint → rallumer → « Terminer ».
+- La position en arrière-plan (`ACCESS_BACKGROUND_LOCATION`) n'est **pas** demandée.
+
+**Sécurité des données (mise à jour 1.2)** — ajouter **Position précise** : *Collectée* **non** (reste sur l'appareil, traces enregistrées localement). Si Google insiste parce qu'elle est lue écran éteint, la déclarer : collectée, **non partagée**, facultative, finalité « Fonctionnalité de l'application ».
+
 ## 5. Test fermé (obligatoire pour un compte personnel)
 Tester → **Tests fermés** → Créer un canal (ex. « Testeurs »)
 1. Téléverser `Kataphygiotaku-play.aab`, nom de version `1.1`, notes : `changelogs/2.txt`.

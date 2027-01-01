@@ -40,6 +40,8 @@ fun App(vm: AppViewModel) {
         val route = entree?.destination?.route
         val demande by vm.ficheDemandee.collectAsStateWithLifecycle()
         LaunchedEffect(demande) { if (demande != null) { nav.navigate("fiche"); vm.ficheDemandee.value = null } }
+        val ongletDemande by vm.ongletDemande.collectAsStateWithLifecycle()
+        LaunchedEffect(ongletDemande) { ongletDemande?.let { nav.allerOnglet(it); vm.ongletDemande.value = null } }
         val ouvrir: (Point) -> Unit = { p -> vm.ouvrirFiche(p); nav.navigate("fiche") }
         val versCarte: (Double, Double) -> Unit = { lat, lon -> vm.centrer(lat, lon); nav.allerOnglet("carte") }
 
@@ -93,7 +95,7 @@ fun App(vm: AppViewModel) {
                 composable("proches") { ProchesScreen(vm, ouvrir, versCarte) }
                 composable("traces") { TracesScreen(vm, ouvrir, versCarte) }
                 composable("favoris") { FavorisScreen(vm, ouvrir, onMassifs = { nav.navigate("massifs") }) }
-                composable("sos") { SecuriteScreen(vm, onAPropos = { nav.navigate("apropos") }) }
+                composable("sos") { SecuriteScreen(vm, onAPropos = { nav.navigate("apropos") }, onFiche = ouvrir) }
                 composable("apropos") { AProposScreen(retour = { nav.popBackStack() }) }
                 composable("fiche") { FicheScreen(vm, retour = { nav.popBackStack() }, versCarte = versCarte) }
                 composable("massifs") { MassifsScreen(vm, retour = { nav.popBackStack() }, versCarte = { lat, lon ->

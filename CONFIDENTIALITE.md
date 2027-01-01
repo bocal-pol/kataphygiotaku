@@ -1,6 +1,6 @@
 # Politique de confidentialité — Kataphygiotaku
 
-*Dernière mise à jour : 19 décembre 2026*
+*Dernière mise à jour : 1er janvier 2027*
 
 Kataphygiotaku est une application de randonnée gratuite, sans publicité, sans compte utilisateur et sans outil de mesure d'audience. Son éditeur ne collecte, ne reçoit et ne conserve **aucune donnée personnelle** sur ses propres serveurs : il n'en possède pas.
 
@@ -11,8 +11,11 @@ Kataphygiotaku est une application de randonnée gratuite, sans publicité, sans
 | Position GPS (précise) | Afficher les refuges et points d'eau autour de vous, la distance et la direction, le widget | Sur le téléphone uniquement |
 | Favoris, traces GPX importées, zones téléchargées hors ligne | Fonctionnement hors ligne | Sur le téléphone uniquement |
 | Dernière position connue | Mise à jour du widget d'écran d'accueil | Sur le téléphone uniquement |
+| Traces enregistrées (positions horodatées) | Enregistrement de votre randonnée, export GPX | Sur le téléphone uniquement, jusqu'à ce que vous les supprimiez ou les partagiez vous-même |
+| Point de départ mémorisé | Fonction « Retour au départ » | Sur le téléphone uniquement |
 
-L'autorisation de localisation est facultative : sans elle, la carte et la recherche restent utilisables. L'application n'accède jamais à la position en arrière-plan.
+L'autorisation de localisation est facultative : sans elle, la carte et la recherche restent utilisables.
+La position n'est utilisée écran éteint que pendant un **enregistrement de trace que vous avez lancé** : une notification permanente l'indique et permet de le mettre en pause ; il s'arrête quand vous le terminez. Les positions enregistrées ne quittent pas le téléphone.
 
 Désinstaller l'application supprime toutes ces données.
 
@@ -23,7 +26,7 @@ Pour afficher les informations, l'application interroge directement des services
 | Service | Ce qui est envoyé | Pour |
 |---|---|---|
 | refuges.info | Zone affichée, identifiant d'un refuge | Refuges, cabanes, points d'eau, commentaires |
-| OpenStreetMap (serveurs Overpass) | Zone affichée | Fontaines, robinets, sources, cimetières |
+| OpenStreetMap (serveurs Overpass) | Zone affichée | Fontaines, sources, cimetières, campings, commerces, défibrillateurs, toilettes, gares |
 | Open-Meteo | Coordonnées du refuge consulté | Météo |
 | Nominatim (OpenStreetMap) | Texte de la recherche de lieu | Recherche |
 | Serveurs de cartes (IGN, swisstopo, OpenTopoMap, OpenStreetMap) | Coordonnées des tuiles de carte affichées | Fond de carte |

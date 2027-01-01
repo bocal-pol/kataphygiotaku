@@ -1,0 +1,5 @@
+Nouveautés 1.2 :
+• Enregistrez votre trace GPS (continue écran éteint) : distance, durée, dénivelé, export GPX
+• « Retour au départ » : flèche et distance jusqu'à votre voiture ou au début de la rando
+• Nouveaux lieux OpenStreetMap : campings, aires de bivouac, ravitaillement (ouvert maintenant ?), défibrillateurs, toilettes publiques, gares
+• Défibrillateur le plus proche dans l'écran Sécurité
