@@ -408,7 +408,33 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Télécharge le tracé d'un itinéraire balisé, ajoute les altitudes et l'enregistre comme trace. */
-    fun importerItineraire(it: Itineraire) {
+    // ---- sentiers touchés sur la carte
+    val sentiersIci = MutableStateFlow<List<Itineraire>?>(null)
+    val sentiersIciChargement = MutableStateFlow(false)
+    private var jobSentiersIci: Job? = null
+
+    /** Itinéraires balisés qui passent à moins de [rayonM] du point touché sur la carte. */
+    fun chercherSentiersIci(lat: Double, lon: Double, rayonM: Int) {
+        jobSentiersIci?.cancel()
+        sentiersIci.value = null; sentiersIciChargement.value = true
+        jobSentiersIci = viewModelScope.launch {
+            try {
+                // les plus locaux d'abord : ce sont souvent ceux qu'on cherche en touchant un chemin précis
+                sentiersIci.value = api.itinerairesAutour(lat, lon, rayonM)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                sentiersIci.value = emptyList(); info("OpenStreetMap ne répond pas : réessayez dans un instant")
+            } finally { sentiersIciChargement.value = false }
+        }
+    }
+
+    fun fermerSentiersIci() { jobSentiersIci?.cancel(); sentiersIci.value = null; sentiersIciChargement.value = false }
+
+    /**
+     * [ouvrir] : afficher ensuite la trace dans l'onglet Traces ; sinon (depuis la carte) on reste sur la carte,
+     * centrée sur l'itinéraire ajouté.
+     */
+    fun importerItineraire(it: Itineraire, ouvrir: Boolean = true) {
         if (travail.value != null) { info("Un téléchargement est déjà en cours"); return }
         viewModelScope.launch {
             try {
@@ -419,7 +445,13 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 t = try { api.ajouterAltitudes(t) { n, tot -> travail.value = "Altitudes… ${if (tot > 0) 100 * n / tot else 0} %" } }
                     catch (e: java.io.IOException) { sansAlt = true; t }
                 val desc = listOfNotNull(it.ref, it.niveau?.let { n -> "itinéraire $n" }, "balisage OpenStreetMap (© contributeurs OSM)").joinToString(" · ")
-                enregistrerNouvelleTrace(t, desc)
+                val nv = enregistrerNouvelleTrace(t, desc, ouvrir)
+                if (!ouvrir) nv.points.takeIf { it.isNotEmpty() }?.let { p ->
+                    val b = Geo.bboxTrace(p, 0.0)
+                    val etendue = maxOf(b.nord - b.sud, (b.est - b.ouest) * 0.7)
+                    val z = when { etendue > 3 -> 7.0; etendue > 1 -> 9.0; etendue > 0.3 -> 11.0; etendue > 0.1 -> 12.5; else -> 14.0 }
+                    centrer((b.sud + b.nord) / 2, (b.ouest + b.est) / 2, z)
+                }
                 if (sansAlt) info("Altitudes indisponibles pour l'instant : réessayez plus tard avec « Ajouter les altitudes »")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -428,14 +460,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun enregistrerNouvelleTrace(t: Trace, description: String?): Trace {
+    private suspend fun enregistrerNouvelleTrace(t: Trace, description: String?, ouvrir: Boolean = true): Trace {
         val gpx = Itineraires.ecrireGpx(t, description)
         val nouvelle = withContext(Dispatchers.IO) { store.ajouterTrace(gpx, t.nom.replace(Regex("[\\\\/:*?\"<>|]"), " ").take(80) + ".gpx") }
         traces.update { listOf(nouvelle) + it }
         tracesVisibles.update { it + nouvelle.id }
         val s = Geo.stats(nouvelle.points)
         info("« ${nouvelle.nom} » ajoutée : ${Geo.formatDistance(s.distance)}, ${s.dPlus.roundToInt()} m de montée")
-        traceAOuvrir.value = nouvelle.id
+        if (ouvrir) traceAOuvrir.value = nouvelle.id
         return nouvelle
     }
 

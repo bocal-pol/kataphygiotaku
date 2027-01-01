@@ -32,7 +32,8 @@ Android 8.0 minimum.
   et notification prioritaire, flèche de retour, prochaine étape, reste à parcourir / monter / descendre, arrivée ;
   reprise après arrêt du service. Profil d'altitude en direct (position, partie parcourue, étapes).
 - **Fusion et inversion de traces** : tronçons raccordés dans l'ordre choisi, sens ajusté automatiquement.
-- **Sentiers balisés** : couche Waymarked Trails (tous les balisages OSM), recherche d'itinéraires par nom ou numéro
+- **Sentiers balisés** : couche Waymarked Trails (tous les balisages OSM) activée par le bouton « Sentiers » des filtres ;
+  toucher un chemin liste les relations qui y passent (Overpass `around`, rayon ≈ 20 px) pour les ajouter aux traces, recherche d'itinéraires par nom ou numéro
   (relations `route=hiking|foot` et `superroute` via Overpass, synonymes européens de « Compostelle »), sentiers passant
   par un point (appui long), import du tracé assemblé (chemins raccordés, étapes des superroutes en waypoints) avec
   altitudes Open-Meteo, et découpage en étapes aux localités traversées.

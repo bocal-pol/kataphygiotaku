@@ -144,7 +144,7 @@ private fun IntroItineraires() {
         Text("Cherchez un GR, un chemin de Compostelle, une promenade locale… ou les sentiers qui passent près de vous. " +
             "L'itinéraire choisi devient une trace : étapes, dénivelé, kilomètre-effort, points d'eau et refuges le long du parcours, préparation hors ligne.",
             style = MaterialTheme.typography.bodyMedium)
-        Text("Astuce : sur la carte, activez la couche « Sentiers balisés » pour voir tous les balisages, et faites un appui long sur un chemin pour savoir lesquels y passent.",
+        Text("Astuce : sur la carte, touchez le bouton « Sentiers » pour afficher tous les balisages, puis touchez un chemin pour ajouter la randonnée à vos traces.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

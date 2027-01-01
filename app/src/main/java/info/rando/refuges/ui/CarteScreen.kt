@@ -85,7 +85,12 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
 
     var fond by remember { mutableIntStateOf(prefs.getInt("fond", 0).coerceIn(0, Tuiles.fonds.lastIndex)) }
     var pentes by remember { mutableStateOf(prefs.getBoolean("pentes", false)) }
-    var sentiers by remember { mutableStateOf(prefs.getBoolean("sentiers", true)) }
+    // couche des sentiers balisés : masquée par défaut, activée d'un geste par le bouton « Sentiers »
+    var sentiers by remember { mutableStateOf(prefs.getBoolean("couche_sentiers", false)) }
+    var sentiersClic by remember { mutableStateOf<ClicCarte?>(null) }
+    val sentiersIci by vm.sentiersIci.collectAsStateWithLifecycle()
+    val sentiersIciChargement by vm.sentiersIciChargement.collectAsStateWithLifecycle()
+    val travail by vm.travail.collectAsStateWithLifecycle()
     var clic by remember { mutableStateOf<ClicCarte?>(null) }
     LaunchedEffect(horsTrace) { if (horsTrace) { guidageChoisi = true; vm.selection.value = null; clic = null } }
     var massifChoisi by remember { mutableStateOf<Massif?>(null) }
@@ -115,7 +120,22 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
             controller.setZoom(prefs.getFloat("zoom", 7f).toDouble())
             controller.setCenter(GeoPoint(prefs.getFloat("lat", 45.3f).toDouble(), prefs.getFloat("lon", 6.4f).toDouble()))
             overlays.add(MapEventsOverlay(object : MapEventsReceiver {
-                override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean { vm.selection.value = null; clic = null; massifChoisi = null; departChoisi = false; guidageChoisi = false; return false }
+                override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean {
+                    val ouvert = vm.selection.value != null || clic != null || massifChoisi != null || departChoisi || guidageChoisi || sentiersClic != null
+                    vm.selection.value = null; clic = null; massifChoisi = null; departChoisi = false; guidageChoisi = false
+                    if (sentiersClic != null) { sentiersClic = null; vm.fermerSentiersIci() }
+                    // couche des sentiers affichée : toucher un chemin montre les randonnées balisées qui y passent
+                    if (!ouvert && sentiers && p != null) {
+                        if (zoomLevelDouble < 11) { vm.info("Zoomez pour choisir un sentier"); return true }
+                        // rayon de tolérance ≈ 20 px à l'écran
+                        val mParPixel = 156_543.03 * kotlin.math.cos(Math.toRadians(p.latitude)) / Math.pow(2.0, zoomLevelDouble) / resources.displayMetrics.density
+                        val rayon = (mParPixel * 20 * resources.displayMetrics.density).toInt().coerceIn(15, 250)
+                        sentiersClic = ClicCarte(p.latitude, p.longitude)
+                        vm.chercherSentiersIci(p.latitude, p.longitude, rayon)
+                        return true
+                    }
+                    return false
+                }
                 override fun longPressHelper(p: GeoPoint): Boolean { clic = ClicCarte(p.latitude, p.longitude); vm.selection.value = null; return true }
             }))
             overlays.add(dossierMassifs)
@@ -180,7 +200,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         carte.overlays.remove(coucheSentiers)
         // au-dessus du fond (et des pentes), sous les traces et les points
         if (sentiers) carte.overlays.add(if (carte.overlays.contains(couchePentes)) 2 else 1, coucheSentiers)
-        prefs.edit().putBoolean("sentiers", sentiers).apply()
+        prefs.edit().putBoolean("couche_sentiers", sentiers).apply()
         carte.invalidate()
     }
     LaunchedEffect(coucheOsm) { signalerZone() }
@@ -278,7 +298,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
                 actions = {
                     IconButton(onClick = { panneau = true }) { Ico(R.drawable.ic_lu_layers, desc = "Calques et options") }
                 })
-            FiltresRapides(filtres) { vm.filtres.value = it }
+            FiltresRapides(filtres, sentiers = sentiers, onSentiers = { sentiers = it; if (!it) { sentiersClic = null; vm.fermerSentiersIci() } }) { vm.filtres.value = it }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (guidage.actif) {
                     val sv = guidage.suivi
@@ -295,6 +315,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
                     Pilule(R.drawable.ic_lu_flag, "Départ " + Geo.formatDistance(Geo.distance(p.latitude, p.longitude, d.lat, d.lon)),
                         onClick = { departChoisi = true; vm.selection.value = null; clic = null; carte.controller.animateTo(GeoPoint(d.lat, d.lon), maxOf(carte.zoomLevelDouble, 14.0), 600L) })
                 } }
+                travail?.let { Pilule(null, it, chargement = true) }
                 if (horsLigne) Pilule(R.drawable.ic_lu_cloud_off, "Hors ligne")
                 if (chargement) Pilule(null, "Chargement…", chargement = true)
                 etatOsm?.let { e -> Pilule(null, e.removePrefix("💧 ").removePrefix("⚠ "), alerte = e.startsWith("⚠"), onClick = { vm.rechargerOsm() }) }
@@ -303,7 +324,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         }
 
         // Boutons flottants
-        Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (guidageChoisi && guidage.actif) 330.dp else if (selection != null || clic != null || massifChoisi != null || departChoisi) 196.dp else 16.dp),
+        Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (guidageChoisi && guidage.actif) 330.dp else if (sentiersClic != null) 260.dp else if (selection != null || clic != null || massifChoisi != null || departChoisi) 196.dp else 16.dp),
             horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp) {
                 Column {
@@ -329,7 +350,28 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         val mc = massifChoisi
         Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
             val dc = depart
+            val sc = sentiersClic
             when {
+                sc != null -> CarteResume {
+                    TitreSection("Randonnées balisées ici", R.drawable.ic_lu_signpost, action = {
+                        IconButton({ sentiersClic = null; vm.fermerSentiersIci() }) { Ico(R.drawable.ic_lu_x, desc = "Fermer") }
+                    })
+                    val l = sentiersIci
+                    when {
+                        sentiersIciChargement -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                        l.isNullOrEmpty() -> Text("Aucun sentier balisé à cet endroit. Touchez précisément une ligne de couleur, ou zoomez.",
+                            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        else -> Column(Modifier.heightIn(max = 230.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            l.forEach { it ->
+                                LigneSentierCarte(it, enCours = travail != null) {
+                                    vm.importerItineraire(it, ouvrir = false)
+                                    // on ne garde que la rando choisie à l'écran
+                                    sentiers = false; sentiersClic = null; vm.fermerSentiersIci()
+                                }
+                            }
+                        }
+                    }
+                }
                 guidageChoisi && guidage.actif -> BlocGuidage(guidage, vm::arreterGuidage, vm::alertesGuidage, compact = true, boussole = boussole,
                     onCarte = { guidage.suivi?.let { sv -> guidage.pts.getOrNull(sv.index) }?.let { p ->
                         carte.controller.animateTo(GeoPoint(p.lat, p.lon), maxOf(carte.zoomLevelDouble, 15.0), 600L) } })
@@ -447,8 +489,18 @@ private val groupes = listOf(
 )
 
 @Composable
-internal fun FiltresRapides(filtres: Set<Categorie>, maj: (Set<Categorie>) -> Unit) {
+internal fun FiltresRapides(filtres: Set<Categorie>, sentiers: Boolean? = null, onSentiers: (Boolean) -> Unit = {}, maj: (Set<Categorie>) -> Unit) {
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (sentiers != null) Surface(
+            shape = RoundedCornerShape(50), shadowElevation = 2.dp,
+            color = if (sentiers) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+            contentColor = if (sentiers) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.clickableSimple { onSentiers(!sentiers) },
+        ) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                Ico(R.drawable.ic_lu_signpost, taille = 15.dp); Spacer(Modifier.width(6.dp)); Text("Sentiers", style = MaterialTheme.typography.labelMedium)
+            }
+        }
         groupes.forEach { (nom, ic, cats) ->
             val actif = cats.all { it in filtres }
             Surface(
@@ -637,6 +689,27 @@ private fun BarreRecherche(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Une randonnée balisée passant au point touché, avec le bouton pour l'ajouter aux traces. */
+@Composable
+private fun LigneSentierCarte(it: info.rando.refuges.data.Itineraire, enCours: Boolean, onAjouter: () -> Unit) {
+    val c = couleurReseau(it.reseau)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(MaterialTheme.shapes.small).background(c.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+            if (it.ref != null && it.ref.length <= 7) Text(it.ref, style = MaterialTheme.typography.labelSmall, color = c, maxLines = 1, softWrap = false)
+            else Ico(R.drawable.ic_lu_signpost, tint = c, taille = 18.dp)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(it.titre, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            Text(listOfNotNull(it.niveau, if (it.superroute) "itinéraire complet" else null, it.distanceKm?.let { d -> "${d.toInt()} km" }).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = c)
+        }
+        FilledTonalButton(onAjouter, enabled = !enCours, contentPadding = PaddingValues(horizontal = 12.dp), shape = MaterialTheme.shapes.medium) {
+            Ico(R.drawable.ic_lu_plus, taille = 16.dp); Spacer(Modifier.width(4.dp)); Text("Mes traces")
         }
     }
 }

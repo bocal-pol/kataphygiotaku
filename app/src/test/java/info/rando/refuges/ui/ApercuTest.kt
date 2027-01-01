@@ -149,7 +149,7 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
                 Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surface, shadowElevation = 6.dp) {
                     Row(Modifier.fillMaxWidth().padding(16.dp)) { Ico(R.drawable.ic_lu_search); Spacer(Modifier.width(12.dp)); Text("Rechercher un refuge, un lieu…", color = MaterialTheme.colorScheme.onSurfaceVariant); Spacer(Modifier.weight(1f)); Ico(R.drawable.ic_lu_layers) }
                 }
-                FiltresRapides(Categorie.entries.toSet() - Categorie.SERVICES - Categorie.PASSAGE + Categorie.RAVITAILLEMENT) {}
+                FiltresRapides(Categorie.entries.toSet() - Categorie.SERVICES - Categorie.PASSAGE + Categorie.RAVITAILLEMENT, sentiers = true) {}
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Pilule(null, "36 points OSM") }
             }
             Box(Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(12.dp)) {

@@ -15,8 +15,8 @@ android {
         applicationId = "io.github.bocalpol.kataphygiotaku"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "1.6"
+        versionCode = 8
+        versionName = "1.7"
         // Dépôt GitHub où sont publiées les versions (vérification des mises à jour)
         buildConfigField("String", "DEPOT_GITHUB", "\"${providers.gradleProperty("depotGithub").getOrElse("bocal-pol/kataphygiotaku")}\"")
     }
