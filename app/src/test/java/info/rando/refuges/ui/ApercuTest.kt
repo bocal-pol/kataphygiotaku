@@ -82,6 +82,22 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
 
     @Test fun securite() = ecran { SecuriteContenu(pos, 78, {}, {}, {}, {}, dea = dea) }
 
+    @Test fun etapes() = ecran {
+        val alt = listOf(1020.0, 1350.0, 1880.0, 2210.0, 1990.0, 1700.0, 1540.0, 1800.0, 2050.0, 1620.0)
+        val pts = (0..900).map { i -> val k = i / 100.0; val a = alt[k.toInt().coerceAtMost(8)]; val b = alt[(k.toInt() + 1).coerceAtMost(9)]
+            info.rando.refuges.data.TracePt(45.30 + i * 0.0002, 6.60 + kotlin.math.sin(i / 60.0) * 0.01, a + (b - a) * (k % 1)) }
+        val t = info.rando.refuges.data.Trace("x", "Tour du Thabor", listOf(pts), listOf(
+            info.rando.refuges.data.TracePt(45.30, 6.60, null, "Valmeinier – parking"),
+            info.rando.refuges.data.TracePt(pts[300].lat, pts[300].lon, null, "Col des Rochilles"),
+            info.rando.refuges.data.TracePt(pts[560].lat, pts[560].lon, null, "Refuge du Thabor"),
+        ))
+        val s = info.rando.refuges.util.Geo.stats(pts)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Bloc { StatsEffort(s) }
+            EtapesParcours(info.rando.refuges.util.Geo.etapes(t)) {}
+        }
+    }
+
     @Test fun enregistrement() = ecran {
         val pts = (0 until 40).map { info.rando.refuges.enregistrement.PtEnreg(45.33 + it * 0.0004, 6.62 + it * 0.0003, 1500.0 + it * 8, it * 60_000L) }
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

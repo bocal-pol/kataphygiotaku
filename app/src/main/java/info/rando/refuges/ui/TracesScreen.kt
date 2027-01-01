@@ -7,6 +7,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -112,6 +114,8 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
                             IconButton({ aSupprimer = t }) { Ico(R.drawable.ic_lu_trash_2, desc = "Supprimer", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
                         }
                         StatsTrace(s)
+                        if (s.distance > 0) Text("${km1(s.kmEffort)} km-effort · ≈ ${Geo.formatHeures(s.heures)} de marche",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val prep = preparations[t.id]
                         val enCours = preparation?.takeIf { it.traceId == t.id }
                         if (enCours != null) Text(enCours.etape, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -174,6 +178,7 @@ private fun DetailTrace(
     val pos by vm.position.collectAsStateWithLifecycle()
     val boussole by vm.boussole.collectAsStateWithLifecycle()
     val s = remember(t.id) { Geo.stats(t.points) }
+    val etapes by produceState(emptyList<Geo.Etape>(), t.id) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Geo.etapes(t) } }
     var marge by remember { mutableDoubleStateOf(1000.0) }
     var leLong by remember { mutableStateOf<List<Pair<Point, Double>>?>(null) }
     LaunchedEffect(t.id, marge) { leLong = null; leLong = vm.pointsLeLongDe(t, marge) }
@@ -196,15 +201,7 @@ private fun DetailTrace(
                 Bloc {
                     StatsTrace(s)
                     if (s.altMin != null) Text("Altitude de ${s.altMin.roundToInt()} à ${s.altMax!!.roundToInt()} m", style = MaterialTheme.typography.bodyMedium)
-                    if (s.distance > 0) {
-                        // temps de marche, méthode DIN 33466 simplifiée
-                        val dh = s.distance / 4000; val v = s.dPlus / 300 + s.dMoins / 500
-                        val h = maxOf(dh, v) + minOf(dh, v) / 2
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Ico(R.drawable.ic_lu_clock, taille = 16.dp, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(8.dp))
-                            Text("Environ ${h.toInt()} h ${String.format(Locale.FRENCH, "%02d", ((h % 1) * 60).roundToInt())} de marche, hors pauses", style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
+                    if (s.distance > 0) StatsEffort(s)
                     pos?.let { p ->
                         val d = Geo.distanceATrace(p.latitude, p.longitude, t.points.ifEmpty { t.waypoints })
                         Fait(if (d < 150) R.drawable.ic_lu_check else R.drawable.ic_lu_map_pin,
@@ -221,6 +218,9 @@ private fun DetailTrace(
                         Ico(R.drawable.ic_lu_map, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Voir sur la carte")
                     }
                 }
+            }
+            if (etapes.size > 1) item {
+                EtapesParcours(etapes) { st -> vm.tracesVisibles.value = vm.tracesVisibles.value + t.id; vm.centrer(st.lat, st.lon, 15.0); versCarte(st.lat, st.lon) }
             }
             item { BlocHorsLigne(vm, t) }
             if (t.points.count { it.ele != null } > 10) item { Profil(t.points) }
@@ -364,4 +364,76 @@ private fun DialoguePreparation(vm: AppViewModel, t: Trace, fermer: () -> Unit) 
         confirmButton = { TextButton({ vm.preparerHorsLigne(t, marge, carte); fermer() }) { Text("Télécharger") } },
         dismissButton = { TextButton(fermer) { Text("Annuler") } },
     )
+}
+
+private fun km1(km: Double) = String.format(Locale.FRENCH, "%.1f", km)
+
+/** Kilomètre-effort et temps de marche estimé. */
+@Composable
+fun StatsEffort(s: Geo.StatsTrace) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Stat(R.drawable.ic_lu_footprints, "${km1(s.kmEffort)} km-e", "Kilomètre-effort", Modifier.weight(1f))
+        Stat(R.drawable.ic_lu_clock, Geo.formatHeures(s.heures), "Marche estimée", Modifier.weight(1f))
+    }
+    Text("Kilomètre-effort = distance + 1 km par 100 m de montée : ${km1(s.distance / 1000)} km + ${s.dPlus.roundToInt()} m ↗ " +
+        "équivalent à ${km1(s.kmEffort)} km sur le plat. Temps hors pauses (4 km/h, 300 m/h en montée, 500 m/h en descente).",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** Stations du parcours et tronçons qui les relient, en frise verticale. */
+@Composable
+fun EtapesParcours(etapes: List<Geo.Etape>, onStation: (Geo.Station) -> Unit) {
+    val prim = MaterialTheme.colorScheme.primary
+    val ligne = MaterialTheme.colorScheme.outlineVariant
+    Bloc {
+        TitreSection("Étapes du parcours", R.drawable.ic_lu_flag)
+        Text("${etapes.size} tronçons · touchez une station pour la voir sur la carte",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(4.dp))
+        Column {
+            etapes.forEachIndexed { i, e ->
+                if (i == 0) LigneStation(e.de, prim, ligne, premier = true, dernier = false, onStation)
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    Box(Modifier.width(28.dp).fillMaxHeight(), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(2.dp).fillMaxHeight().background(ligne))
+                    }
+                    Surface(Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp).fillMaxWidth(), shape = MaterialTheme.shapes.small,
+                        color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("${km1(e.stats.distance / 1000)} km", style = MaterialTheme.typography.titleSmall)
+                                Spacer(Modifier.width(10.dp))
+                                Ico(R.drawable.ic_lu_trending_up, taille = 14.dp, tint = prim); Text(" ${e.stats.dPlus.roundToInt()} m", style = MaterialTheme.typography.bodyMedium)
+                                Spacer(Modifier.width(8.dp))
+                                Ico(R.drawable.ic_lu_trending_down, taille = 14.dp, tint = prim); Text(" ${e.stats.dMoins.roundToInt()} m", style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Text("${km1(e.stats.kmEffort)} km-effort · ≈ ${Geo.formatHeures(e.stats.heures)}",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+                LigneStation(e.a, prim, ligne, premier = false, dernier = i == etapes.size - 1, onStation)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LigneStation(st: Geo.Station, prim: androidx.compose.ui.graphics.Color, ligne: androidx.compose.ui.graphics.Color,
+                         premier: Boolean, dernier: Boolean, onStation: (Geo.Station) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { onStation(st) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .background(if (premier || dernier) prim else MaterialTheme.colorScheme.surface)
+            .border(2.dp, prim, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            if (premier || dernier) Ico(if (premier) R.drawable.ic_lu_circle_dot else R.drawable.ic_lu_flag, taille = 14.dp,
+                tint = MaterialTheme.colorScheme.onPrimary)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(st.nom, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+            Text("km ${km1(st.km)}" + (st.alt?.let { " · ${it.roundToInt()} m" } ?: ""),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
 }

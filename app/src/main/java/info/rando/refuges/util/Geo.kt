@@ -110,7 +110,71 @@ object Geo {
         return res
     }
 
-    data class StatsTrace(val distance: Double, val dPlus: Double, val dMoins: Double, val altMin: Double?, val altMax: Double?)
+    data class StatsTrace(val distance: Double, val dPlus: Double, val dMoins: Double, val altMin: Double?, val altMax: Double?) {
+        /** Kilomètre-effort : distance en km + 1 km par 100 m de montée. */
+        val kmEffort get() = kmEffort(distance, dPlus)
+        /** Temps de marche estimé en heures, hors pauses. */
+        val heures get() = dureeMarche(distance, dPlus, dMoins)
+    }
+
+    fun kmEffort(distanceM: Double, dPlus: Double) = distanceM / 1000 + dPlus / 100
+
+    /** Temps de marche (h), méthode DIN 33466 : 4 km/h, 300 m/h en montée, 500 m/h en descente. */
+    fun dureeMarche(distanceM: Double, dPlus: Double, dMoins: Double): Double {
+        val dh = distanceM / 4000; val v = dPlus / 300 + dMoins / 500
+        return maxOf(dh, v) + minOf(dh, v) / 2
+    }
+
+    fun formatHeures(h: Double): String {
+        val min = (h * 60).roundToInt()
+        return if (min < 60) "$min min" else "${min / 60} h ${String.format(Locale.FRENCH, "%02d", min % 60)}"
+    }
+
+    /** Lieu jalonnant le parcours : [index] dans la liste des points, [km] cumulé depuis le départ. */
+    data class Station(val nom: String, val index: Int, val km: Double, val alt: Double?, val lat: Double, val lon: Double)
+    /** Tronçon entre deux stations consécutives. */
+    data class Etape(val de: Station, val a: Station, val stats: StatsTrace)
+
+    /**
+     * Stations du parcours : départ, points nommés du GPX (waypoints à moins de 500 m de la trace,
+     * points de trace nommés), changements de tronçon (plusieurs <trk>/<trkseg>), arrivée.
+     */
+    fun stations(t: info.rando.refuges.data.Trace): List<Station> {
+        val pts = t.points
+        if (pts.size < 2) return emptyList()
+        val cumul = DoubleArray(pts.size)
+        for (i in 1 until pts.size) cumul[i] = cumul[i - 1] + distance(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon)
+        val pas = (pts.size / 5000).coerceAtLeast(1)
+        val brut = mutableListOf<Pair<Int, String>>()
+        for (w in t.waypoints) {
+            var best = -1; var dBest = Double.MAX_VALUE
+            var i = 0
+            while (i < pts.size) { val d = distance(w.lat, w.lon, pts[i].lat, pts[i].lon); if (d < dBest) { dBest = d; best = i }; i += pas }
+            // affinage autour du meilleur point échantillonné
+            for (j in (best - pas).coerceAtLeast(0)..(best + pas).coerceAtMost(pts.size - 1)) {
+                val d = distance(w.lat, w.lon, pts[j].lat, pts[j].lon); if (d < dBest) { dBest = d; best = j }
+            }
+            if (dBest <= 500) brut += best to (w.nom?.takeIf { it.isNotBlank() } ?: "Point ${brut.size + 1}")
+        }
+        pts.forEachIndexed { i, p -> if (i > 0 && i < pts.size - 1 && !p.nom.isNullOrBlank()) brut += i to p.nom }
+        if (brut.isEmpty() && t.segments.size > 1) {
+            var idx = 0
+            t.segments.dropLast(1).forEachIndexed { n, s -> idx += s.size; brut += (idx - 1) to "Fin du tronçon ${n + 1}" }
+        }
+        val fin = pts.size - 1
+        val milieu = brut.filter { it.first in 1 until fin }.sortedBy { it.first }
+            // pas deux stations à moins de 100 m l'une de l'autre
+            .fold(mutableListOf<Pair<Int, String>>()) { acc, s -> if (acc.isEmpty() || cumul[s.first] - cumul[acc.last().first] >= 100) acc += s; acc }
+        val nomDepart = brut.firstOrNull { cumul[it.first] < 100 }?.second ?: "Départ"
+        val nomArrivee = brut.lastOrNull { cumul[fin] - cumul[it.first] < 100 }?.second ?: "Arrivée"
+        val tous = listOf(0 to nomDepart) + milieu.filter { cumul[it.first] >= 100 && cumul[fin] - cumul[it.first] >= 100 } + listOf(fin to nomArrivee)
+        return tous.map { (i, n) -> Station(n, i, cumul[i] / 1000, pts[i].ele, pts[i].lat, pts[i].lon) }
+    }
+
+    fun etapes(t: info.rando.refuges.data.Trace, st: List<Station> = stations(t)): List<Etape> {
+        val pts = t.points
+        return st.zipWithNext { a, b -> Etape(a, b, stats(pts.subList(a.index, b.index + 1))) }
+    }
 
     fun stats(pts: List<TracePt>): StatsTrace {
         var d = 0.0; var up = 0.0; var down = 0.0

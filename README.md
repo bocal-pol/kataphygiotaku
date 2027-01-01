@@ -27,6 +27,8 @@ Android 8.0 minimum.
 - **Traces GPX** : import (bouton ou « ouvrir avec » depuis un fichier), affichage sur la carte, distance, D+/D-,
   profil altimétrique, temps de marche estimé, « suis-je sur la trace ? », refuges et points d'eau le long
   du parcours (avec le km). **Suppression** d'une trace avec la corbeille (le fichier d'origine n'est pas touché).
+- **Étapes du parcours** : stations tirées des waypoints du GPX (à moins de 500 m du tracé), des points de trace nommés
+  ou des changements de tronçon ; par tronçon : distance, D+, D-, kilomètre-effort (km + D+/100) et temps DIN 33466.
 - **Préparation hors ligne d'un itinéraire** : le long d'une trace GPX (bande de 1, 2 ou 5 km), téléchargement des tuiles
   OpenStreetMap de 0,1° (copie durable dans `filesDir/osm_hors_ligne`, indépendante du cache HTTP), des refuges.info par
   tronçons de 25 km, et du fond IGN/SwissTopo (zooms 10 à 15) le long du tracé. Couverture : toute l'Europe (Overpass est mondial).
