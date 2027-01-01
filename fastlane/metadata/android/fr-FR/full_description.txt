@@ -9,8 +9,11 @@ Les fontaines, robinets, sources et points d'eau d'OpenStreetMap, dans le monde 
 ⛺ CAMPING, RAVITAILLEMENT ET SERVICES
 Campings, aires de bivouac, boulangeries et épiceries (avec « ouvert maintenant » quand les horaires sont connus), défibrillateurs, toilettes publiques et gares pour rentrer.
 
+🧭 GUIDAGE SUR VOTRE TRACE
+Lancez le guidage : le téléphone vibre si vous quittez le chemin, même écran éteint, et une flèche vous ramène sur le tracé. Prochaine étape, distance et dénivelé restants, profil d'altitude en direct avec votre position.
+
 🥾 SENTIERS BALISÉS ET CHEMINS DE COMPOSTELLE
-Tous les balisages sur la carte : GR, chemins de Saint-Jacques, sentiers régionaux et promenades locales. Cherchez un itinéraire (GR 5, Via Mosana, Camino Francés…) ou ceux qui passent près de vous, importez-le en un geste et découpez-le en étapes aux villes et villages traversés.
+Tous les balisages sur la carte : GR, chemins de Saint-Jacques, sentiers régionaux et promenades locales. Cherchez un itinéraire (GR 5, Via Mosana, Camino Francés…) ou ceux qui passent près de vous, importez-le en un geste et découpez-le en étapes aux villes et villages traversés. Fusionnez les tronçons successifs pour n'avoir qu'une seule trace de chez vous à Santiago.
 
 ✏️ CRÉEZ VOTRE PARCOURS
 Touchez la carte pour poser le départ, les points de passage et l'arrivée : le tracé suit les sentiers. Aller simple, boucle ou aller-retour, avec distance, dénivelé et kilomètre-effort en direct.

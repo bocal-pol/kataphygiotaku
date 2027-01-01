@@ -78,11 +78,16 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
     val enreg by vm.enregistrement.collectAsStateWithLifecycle()
     val depart by vm.depart.collectAsStateWithLifecycle()
     var departChoisi by remember { mutableStateOf(false) }
+    val guidage by vm.guidage.collectAsStateWithLifecycle()
+    var guidageChoisi by remember { mutableStateOf(false) }
+    val horsTrace = guidage.suivi?.horsTrace == true
+    LaunchedEffect(guidage.actif) { if (!guidage.actif) guidageChoisi = false }
 
     var fond by remember { mutableIntStateOf(prefs.getInt("fond", 0).coerceIn(0, Tuiles.fonds.lastIndex)) }
     var pentes by remember { mutableStateOf(prefs.getBoolean("pentes", false)) }
     var sentiers by remember { mutableStateOf(prefs.getBoolean("sentiers", true)) }
     var clic by remember { mutableStateOf<ClicCarte?>(null) }
+    LaunchedEffect(horsTrace) { if (horsTrace) { guidageChoisi = true; vm.selection.value = null; clic = null } }
     var massifChoisi by remember { mutableStateOf<Massif?>(null) }
 
     // ---------- MapView et calques
@@ -110,7 +115,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
             controller.setZoom(prefs.getFloat("zoom", 7f).toDouble())
             controller.setCenter(GeoPoint(prefs.getFloat("lat", 45.3f).toDouble(), prefs.getFloat("lon", 6.4f).toDouble()))
             overlays.add(MapEventsOverlay(object : MapEventsReceiver {
-                override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean { vm.selection.value = null; clic = null; massifChoisi = null; departChoisi = false; return false }
+                override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean { vm.selection.value = null; clic = null; massifChoisi = null; departChoisi = false; guidageChoisi = false; return false }
                 override fun longPressHelper(p: GeoPoint): Boolean { clic = ClicCarte(p.latitude, p.longitude); vm.selection.value = null; return true }
             }))
             overlays.add(dossierMassifs)
@@ -275,6 +280,15 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
                 })
             FiltresRapides(filtres) { vm.filtres.value = it }
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (guidage.actif) {
+                    val sv = guidage.suivi
+                    Pilule(R.drawable.ic_lu_navigation_2, when {
+                        sv == null -> "Guidage…"
+                        sv.arrive -> "Arrivé"
+                        sv.horsTrace -> "Hors tracé ${Geo.formatDistance(sv.ecart)}"
+                        else -> "Reste ${Geo.formatDistance(sv.restant)}"
+                    }, alerte = horsTrace, onClick = { guidageChoisi = true; vm.selection.value = null; clic = null; departChoisi = false })
+                }
                 if (enreg.actif) Pilule(R.drawable.ic_lu_circle_dot, (if (enreg.pause) "En pause · " else "") + Geo.formatDistance(enreg.distance),
                     alerte = true, onClick = { vm.ongletDemande.value = "traces" })
                 depart?.let { d -> pos?.let { p ->
@@ -289,7 +303,7 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         }
 
         // Boutons flottants
-        Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (selection != null || clic != null || massifChoisi != null || departChoisi) 196.dp else 16.dp),
+        Column(Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (guidageChoisi && guidage.actif) 330.dp else if (selection != null || clic != null || massifChoisi != null || departChoisi) 196.dp else 16.dp),
             horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Surface(shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, shadowElevation = 4.dp) {
                 Column {
@@ -316,6 +330,9 @@ fun CarteScreen(vm: AppViewModel, onFiche: (Point) -> Unit, onMassifs: () -> Uni
         Box(Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
             val dc = depart
             when {
+                guidageChoisi && guidage.actif -> BlocGuidage(guidage, vm::arreterGuidage, vm::alertesGuidage, compact = true, boussole = boussole,
+                    onCarte = { guidage.suivi?.let { sv -> guidage.pts.getOrNull(sv.index) }?.let { p ->
+                        carte.controller.animateTo(GeoPoint(p.lat, p.lon), maxOf(carte.zoomLevelDouble, 15.0), 600L) } })
                 departChoisi && dc != null -> CarteRetourDepart(dc, pos, boussole, cheminM = if (enreg.actif) enreg.distance else null,
                     onCarte = { carte.controller.animateTo(GeoPoint(dc.lat, dc.lon), maxOf(carte.zoomLevelDouble, 15.0), 600L) },
                     onNaviguer = { naviguerVers(ctx, dc.lat, dc.lon, "Point de départ") },

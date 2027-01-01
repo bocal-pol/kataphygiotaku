@@ -27,6 +27,11 @@ Android 8.0 minimum.
 - **Traces GPX** : import (bouton ou « ouvrir avec » depuis un fichier), affichage sur la carte, distance, D+/D-,
   profil altimétrique, temps de marche estimé, « suis-je sur la trace ? », refuges et points d'eau le long
   du parcours (avec le km). **Suppression** d'une trace avec la corbeille (le fichier d'origine n'est pas touché).
+- **Guidage** : suivi d'une trace dans le service de premier plan (rattachement au segment le plus proche en privilégiant
+  la suite du parcours, pour les allers-retours), sortie de trace confirmée sur deux positions avec hystérésis, vibration
+  et notification prioritaire, flèche de retour, prochaine étape, reste à parcourir / monter / descendre, arrivée ;
+  reprise après arrêt du service. Profil d'altitude en direct (position, partie parcourue, étapes).
+- **Fusion et inversion de traces** : tronçons raccordés dans l'ordre choisi, sens ajusté automatiquement.
 - **Sentiers balisés** : couche Waymarked Trails (tous les balisages OSM), recherche d'itinéraires par nom ou numéro
   (relations `route=hiking|foot` et `superroute` via Overpass, synonymes européens de « Compostelle »), sentiers passant
   par un point (appui long), import du tracé assemblé (chemins raccordés, étapes des superroutes en waypoints) avec

@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -53,24 +54,30 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
     val boussole by vm.boussole.collectAsStateWithLifecycle()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var finEnreg by remember { mutableStateOf(false) }
+    var fusion by remember { mutableStateOf(false) }
+    val guidage by vm.guidage.collectAsStateWithLifecycle()
+    var actionPermission by remember { mutableStateOf<(() -> Unit)?>(null) }
     // permissions : localisation (obligatoire) + notifications (Android 13+, pour voir l'enregistrement en cours)
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         val loc = androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
             android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (loc) vm.demarrerEnregistrement() else vm.info("L'enregistrement a besoin de la localisation précise")
+        if (loc) actionPermission?.invoke() else vm.info("Cette fonction a besoin de la localisation précise")
+        actionPermission = null
     }
-    val demarrer = {
+    val demanderPermissions = {
         val demandes = buildList {
             add(android.Manifest.permission.ACCESS_FINE_LOCATION); add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
             if (android.os.Build.VERSION.SDK_INT >= 33) add(android.Manifest.permission.POST_NOTIFICATIONS)
         }
         permissions.launch(demandes.toTypedArray())
     }
+    val demarrer = { actionPermission = { vm.demarrerEnregistrement() }; demanderPermissions() }
+    val guider: (Trace) -> Unit = { t -> actionPermission = { vm.demarrerGuidage(t) }; demanderPermissions() }
     val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importerGpx) }
     val lancerImport = { importer.launch(arrayOf("application/gpx+xml", "application/octet-stream", "text/xml", "application/xml", "*/*")) }
 
     ouverte?.let { t ->
-        DetailTrace(vm, t, onFiche, versCarte, retour = { ouverteId = null }, supprimer = { aSupprimer = t })
+        DetailTrace(vm, t, onFiche, versCarte, retour = { ouverteId = null }, supprimer = { aSupprimer = t }, onGuider = { guider(t) })
     } ?: Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = WindowInsets(0),
@@ -84,6 +91,10 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (guidage.actif) item {
+                BlocGuidage(guidage, vm::arreterGuidage, vm::alertesGuidage, boussole = boussole,
+                    onCarte = { guidage.suivi?.let { s -> guidage.pts.getOrNull(s.index) }?.let { p -> versCarte(p.lat, p.lon) } })
+            }
             item {
                 BlocEnregistrement(enreg, onDemarrer = demarrer, onPause = vm::pauseEnregistrement,
                     onReprendre = vm::reprendreEnregistrement, onArreter = { finEnreg = true })
@@ -107,7 +118,11 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
                     }
                 }
             }
-            if (traces.isNotEmpty()) item { TitreSection("Mes traces", R.drawable.ic_lu_route, Modifier.padding(top = 8.dp)) }
+            if (traces.isNotEmpty()) item {
+                TitreSection("Mes traces", R.drawable.ic_lu_route, Modifier.padding(top = 8.dp), action = if (traces.size >= 2) ({
+                    TextButton({ fusion = true }) { Ico(R.drawable.ic_lu_spline, taille = 16.dp); Spacer(Modifier.width(6.dp)); Text("Fusionner") }
+                }) else null)
+            }
             if (traces.isEmpty()) item {
                 EtatVide(R.drawable.ic_lu_route, "Aucune trace importée",
                     "Importez un fichier GPX, choisissez un sentier balisé ou dessinez votre parcours pour l'afficher sur la carte, " +
@@ -144,6 +159,8 @@ fun TracesScreen(vm: AppViewModel, onFiche: (Point) -> Unit, versCarte: (Double,
             }
         }
     }
+
+    if (fusion) DialogueFusion(traces, onFusionner = { ids, nom -> vm.fusionnerTraces(ids, nom); fusion = false }, fermer = { fusion = false })
 
     if (finEnreg) DialogueFinEnregistrement(enreg,
         onEnregistrer = { nom -> finEnreg = false; vm.terminerEnregistrement(nom) },
@@ -188,8 +205,9 @@ private fun Stat(icone: Int, valeur: String, libelle: String, modifier: Modifier
 @Composable
 private fun DetailTrace(
     vm: AppViewModel, t: Trace, onFiche: (Point) -> Unit, versCarte: (Double, Double) -> Unit,
-    retour: () -> Unit, supprimer: () -> Unit,
+    retour: () -> Unit, supprimer: () -> Unit, onGuider: () -> Unit = {},
 ) {
+    val guidage by vm.guidage.collectAsStateWithLifecycle()
     val pos by vm.position.collectAsStateWithLifecycle()
     val boussole by vm.boussole.collectAsStateWithLifecycle()
     val s = remember(t.id) { Geo.stats(t.points) }
@@ -206,12 +224,18 @@ private fun DetailTrace(
             TopAppBar(
                 title = { Text(t.nom, maxLines = 1) },
                 navigationIcon = { IconButton(retour) { Ico(R.drawable.ic_lu_arrow_left, desc = "Retour") } },
-                actions = { IconButton(supprimer) { Ico(R.drawable.ic_lu_trash_2, desc = "Supprimer") } },
+                actions = {
+                    IconButton({ vm.inverserTrace(t) }) { Ico(R.drawable.ic_lu_arrow_left_right, desc = "Inverser le sens") }
+                    IconButton(supprimer) { Ico(R.drawable.ic_lu_trash_2, desc = "Supprimer") }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (guidage.actif && guidage.traceId == t.id) item {
+                BlocGuidage(guidage, vm::arreterGuidage, vm::alertesGuidage, boussole = boussole)
+            }
             item {
                 Bloc {
                     StatsTrace(s)
@@ -231,6 +255,10 @@ private fun DetailTrace(
                         versCarte((b.sud + b.nord) / 2, (b.ouest + b.est) / 2)
                     }, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
                         Ico(R.drawable.ic_lu_map, taille = 18.dp); Spacer(Modifier.width(8.dp)); Text("Voir sur la carte")
+                    }
+                    if (!(guidage.actif && guidage.traceId == t.id)) FilledTonalButton(onGuider, Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium) {
+                        Ico(R.drawable.ic_lu_navigation_2, taille = 18.dp); Spacer(Modifier.width(8.dp))
+                        Text(if (guidage.actif) "Suivre cette trace à la place" else "Suivre cette trace (guidage)")
                     }
                 }
             }
@@ -264,9 +292,21 @@ private fun DetailTrace(
 }
 
 @Composable
-private fun Profil(pts: List<TracePt>) {
+private fun Profil(pts: List<TracePt>) = Bloc {
+    TitreSection("Profil", R.drawable.ic_lu_mountain_snow)
+    ProfilTrace(pts)
+}
+
+/**
+ * Profil d'altitude. En guidage, [faitM] place la position (partie parcourue estompée, point et altitude actuelle)
+ * et [stations] marque les étapes.
+ */
+@Composable
+fun ProfilTrace(pts: List<TracePt>, faitM: Double? = null, stations: List<Geo.Station> = emptyList(), hauteur: androidx.compose.ui.unit.Dp = 130.dp) {
     val couleur = MaterialTheme.colorScheme.primary
     val grille = MaterialTheme.colorScheme.outlineVariant
+    val passe = MaterialTheme.colorScheme.onSurfaceVariant
+    val pos = CouleurEnreg
     val avecAlt = remember(pts) {
         var cumul = 0.0
         pts.mapIndexedNotNull { i, p ->
@@ -274,31 +314,43 @@ private fun Profil(pts: List<TracePt>) {
             p.ele?.let { cumul to it }
         }
     }
-    val min = avecAlt.minOf { it.second }; val max = avecAlt.maxOf { it.second }; val total = avecAlt.last().first
-    Bloc {
-        TitreSection("Profil", R.drawable.ic_lu_mountain_snow)
-        Row {
-            Column(Modifier.height(130.dp), verticalArrangement = Arrangement.SpaceBetween) {
-                Text("${max.roundToInt()} m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("${min.roundToInt()} m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (avecAlt.size < 2) return
+    val min = avecAlt.minOf { it.second }; val max = avecAlt.maxOf { it.second }; val total = avecAlt.last().first.coerceAtLeast(1.0)
+    Row {
+        Column(Modifier.height(hauteur), verticalArrangement = Arrangement.SpaceBetween) {
+            Text("${max.roundToInt()} m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("${min.roundToInt()} m", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(8.dp))
+        Canvas(Modifier.fillMaxWidth().height(hauteur)) {
+            val dz = (max - min).coerceAtLeast(1.0)
+            fun x(d: Double) = (d / total * size.width).toFloat()
+            fun y(e: Double) = (size.height - (e - min) / dz * size.height * 0.92).toFloat()
+            val ligne = Path()
+            avecAlt.forEachIndexed { i, (d, e) -> if (i == 0) ligne.moveTo(x(d), y(e)) else ligne.lineTo(x(d), y(e)) }
+            val aire = Path().apply { addPath(ligne); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
+            for (k in 0..3) drawLine(grille, Offset(0f, size.height * k / 3), Offset(size.width, size.height * k / 3), strokeWidth = 1f)
+            drawPath(aire, Brush.verticalGradient(listOf(couleur.copy(alpha = .35f), couleur.copy(alpha = .02f))))
+            drawPath(ligne, couleur, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+            // étapes
+            stations.drop(1).dropLast(1).forEach { st ->
+                val sx = x(st.km * 1000)
+                drawLine(grille, Offset(sx, 0f), Offset(sx, size.height), strokeWidth = 1.5.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(8f, 6f)))
             }
-            Spacer(Modifier.width(8.dp))
-            Canvas(Modifier.fillMaxWidth().height(130.dp)) {
-                val dz = (max - min).coerceAtLeast(1.0)
-                val ligne = Path()
-                avecAlt.forEachIndexed { i, (d, e) ->
-                    val x = (d / total * size.width).toFloat()
-                    val y = (size.height - (e - min) / dz * size.height * 0.92).toFloat()
-                    if (i == 0) ligne.moveTo(x, y) else ligne.lineTo(x, y)
-                }
-                val aire = Path().apply { addPath(ligne); lineTo(size.width, size.height); lineTo(0f, size.height); close() }
-                for (k in 0..3) drawLine(grille, Offset(0f, size.height * k / 3), Offset(size.width, size.height * k / 3), strokeWidth = 1f)
-                drawPath(aire, Brush.verticalGradient(listOf(couleur.copy(alpha = .35f), couleur.copy(alpha = .02f))))
-                drawPath(ligne, couleur, style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round))
+            // position : partie parcourue voilée, repère
+            faitM?.let { f ->
+                val fx = x(f.coerceIn(0.0, total))
+                drawRect(passe.copy(alpha = .12f), Offset(0f, 0f), androidx.compose.ui.geometry.Size(fx, size.height))
+                val e = avecAlt.minByOrNull { kotlin.math.abs(it.first - f) }?.second ?: min
+                drawLine(pos, Offset(fx, 0f), Offset(fx, size.height), strokeWidth = 2.dp.toPx())
+                drawCircle(androidx.compose.ui.graphics.Color.White, 7.dp.toPx(), Offset(fx, y(e)))
+                drawCircle(pos, 5.dp.toPx(), Offset(fx, y(e)))
             }
         }
-        Text("0 → ${Geo.formatDistance(total)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    Text(if (faitM == null) "0 → ${Geo.formatDistance(total)}" else "${Geo.formatDistance(faitM)} parcourus sur ${Geo.formatDistance(total)}",
+        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Préparation hors ligne : tout télécharger le long de la trace avant de partir. */
@@ -502,4 +554,50 @@ private fun OutilsTrace(vm: AppViewModel, t: Trace, nbEtapes: Int) {
             dismissButton = { TextButton({ decoupe = false }) { Text("Annuler") } },
         )
     }
+}
+
+/**
+ * Choix des traces à fusionner, dans l'ordre où on les coche (ex. Via Mosana, puis GR 654, puis Camino Francés).
+ */
+@Composable
+fun DialogueFusion(traces: List<Trace>, onFusionner: (List<String>, String) -> Unit, fermer: () -> Unit) {
+    val ordre = remember { mutableStateListOf<String>() }
+    var nom by remember { mutableStateOf("") }
+    var nomModifie by remember { mutableStateOf(false) }
+    val choisies = ordre.mapNotNull { id -> traces.firstOrNull { it.id == id } }
+    if (!nomModifie) nom = choisies.joinToString(" + ") { it.nom }.take(80)
+    val km = remember(ordre.toList()) { choisies.sumOf { Geo.stats(it.points).distance } / 1000 }
+    AlertDialog(
+        onDismissRequest = fermer,
+        icon = { Ico(R.drawable.ic_lu_spline) },
+        title = { Text("Fusionner des traces") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Cochez les tronçons dans l'ordre du parcours. Leur sens est ajusté automatiquement pour qu'ils se suivent ; les traces d'origine sont conservées.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.heightIn(max = 300.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                    traces.forEach { t ->
+                        val rang = ordre.indexOf(t.id)
+                        Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small)
+                            .clickableSimple { if (rang >= 0) ordre.remove(t.id) else ordre.add(t.id) }.padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (rang >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh),
+                                contentAlignment = Alignment.Center) {
+                                if (rang >= 0) Text("${rang + 1}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(t.nom, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                        }
+                    }
+                }
+                if (choisies.size >= 2) {
+                    OutlinedTextField(nom, { nom = it; nomModifie = true }, label = { Text("Nom de la trace fusionnée") }, singleLine = true)
+                    Text("≈ ${km.roundToInt()} km au total", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        confirmButton = { TextButton({ onFusionner(ordre.toList(), nom.ifBlank { "Traces fusionnées" }) }, enabled = choisies.size >= 2) { Text("Fusionner") } },
+        dismissButton = { TextButton(fermer) { Text("Annuler") } },
+    )
 }

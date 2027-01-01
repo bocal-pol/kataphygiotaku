@@ -236,6 +236,39 @@ object Itineraires {
         return res
     }
 
+    /**
+     * Fusionne des traces bout à bout dans l'ordre donné. Chaque trace est retournée si nécessaire pour que sa
+     * extrémité la plus proche se raccorde à la fin de la précédente (la première aussi, selon la deuxième).
+     * Les waypoints sont conservés ; le début de chaque tronçon devient une étape s'il n'y en a pas déjà une.
+     * Renvoie la trace fusionnée et, pour chaque raccord, l'écart (m) comblé en ligne droite.
+     */
+    fun fusionner(traces: List<Trace>, nom: String): Pair<Trace, List<Double>> {
+        fun d(a: TracePt, b: TracePt) = Geo.distance(a.lat, a.lon, b.lat, b.lon)
+        val parts = traces.map { it.points.ifEmpty { it.waypoints } }.filter { it.isNotEmpty() }
+        if (parts.isEmpty()) return Trace("", nom, emptyList(), emptyList()) to emptyList()
+        val res = parts[0].toMutableList()
+        val trous = mutableListOf<Double>()
+        val debuts = mutableListOf<Pair<TracePt, String>>()
+        for (k in 1 until parts.size) {
+            val p = parts[k]
+            val options = buildList {
+                add(Triple(d(res.last(), p.first()), false, false)); add(Triple(d(res.last(), p.last()), false, true))
+                if (k == 1) { add(Triple(d(res.first(), p.first()), true, false)); add(Triple(d(res.first(), p.last()), true, true)) }
+            }
+            val (ecart, retournerCourant, retournerSuivant) = options.minBy { it.first }
+            if (retournerCourant) res.reverse()
+            val suite = if (retournerSuivant) p.reversed() else p
+            trous += ecart
+            debuts += suite.first() to traces[k].nom
+            res.addAll(if (ecart < 5) suite.drop(1) else suite)
+        }
+        val wpts = traces.flatMap { it.waypoints }.toMutableList()
+        for ((pt, n) in debuts) if (wpts.none { d(it, pt) < 300 }) wpts += TracePt(pt.lat, pt.lon, pt.ele, n)
+        return Trace("", nom, listOf(res), wpts) to trous
+    }
+
+    fun inverser(t: Trace): Trace = t.copy(segments = t.segments.reversed().map { it.reversed() })
+
     fun ecrireGpx(t: Trace, description: String? = null): String = buildString {
         fun x(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
         append("""<?xml version="1.0" encoding="UTF-8"?>""").append('\n')

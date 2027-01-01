@@ -480,6 +480,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Fusionne les traces [ids] dans cet ordre en une nouvelle trace (les originales sont conservées). */
+    fun fusionnerTraces(ids: List<String>, nom: String) {
+        val choisies = ids.mapNotNull { id -> traces.value.firstOrNull { it.id == id } }
+        if (choisies.size < 2) return
+        viewModelScope.launch {
+            val (t, trous) = withContext(Dispatchers.Default) { Itineraires.fusionner(choisies, nom) }
+            enregistrerNouvelleTrace(t, "Fusion de : " + choisies.joinToString(" + ") { it.nom })
+            val grands = trous.withIndex().filter { it.value > 500 }
+            if (grands.isNotEmpty()) info(grands.joinToString(" ; ", prefix = "Raccordé en ligne droite : ") {
+                "${Geo.formatDistance(it.value)} entre « ${choisies[it.index].nom} » et « ${choisies[it.index + 1].nom} »"
+            })
+        }
+    }
+
+    /** Inverse le sens d'une trace (départ ↔ arrivée). */
+    fun inverserTrace(t: Trace) {
+        viewModelScope.launch {
+            val nv = Itineraires.inverser(t)
+            withContext(Dispatchers.IO) { store.remplacerTrace(t.id, Itineraires.ecrireGpx(nv)) }
+            traces.update { l -> l.map { if (it.id == t.id) nv else it } }
+            info("Sens inversé : le départ est maintenant l'ancienne arrivée")
+        }
+    }
+
     // ------------------------------------------------------------ parcours créé à la main
 
     /**
@@ -626,6 +650,32 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ------------------------------------------------------------ enregistrement et retour au départ
 
+    // ------------------------------------------------------------ guidage
+
+    val guidage = info.rando.refuges.guidage.Guidage.etat
+
+    /** Lance le guidage le long de [t] (le service de localisation tourne écran éteint). */
+    fun demarrerGuidage(t: Trace) {
+        val ctx = getApplication<Application>()
+        info.rando.refuges.guidage.Guidage.demarrer(ctx, t)
+        tracesVisibles.update { it + t.id }
+        try {
+            if (info.rando.refuges.enregistrement.Enregistrement.etat.value.actif) info.rando.refuges.enregistrement.EnregistrementService.actualiser(ctx)
+            else info.rando.refuges.enregistrement.EnregistrementService.lancer(ctx)
+        } catch (e: Exception) {
+            info.rando.refuges.guidage.Guidage.arreter(ctx); info("Impossible de lancer le guidage : ${e.message}"); return
+        }
+        info("Guidage lancé : vibration si vous quittez le tracé, même écran éteint")
+    }
+
+    fun arreterGuidage() {
+        val ctx = getApplication<Application>()
+        info.rando.refuges.guidage.Guidage.arreter(ctx)
+        info.rando.refuges.enregistrement.EnregistrementService.actualiser(ctx)
+    }
+
+    fun alertesGuidage(oui: Boolean) = info.rando.refuges.guidage.Guidage.alertes(getApplication(), oui)
+
     fun demarrerEnregistrement() {
         val ctx = getApplication<Application>()
         departAuto = true
@@ -640,9 +690,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** Arrête l'enregistrement ; [nom] null = abandon sans sauvegarde. */
     fun terminerEnregistrement(nom: String?) {
         val ctx = getApplication<Application>()
-        info.rando.refuges.enregistrement.EnregistrementService.arreter(ctx)
         departAuto = false
         val e = info.rando.refuges.enregistrement.Enregistrement.terminer(ctx)
+        info.rando.refuges.enregistrement.EnregistrementService.actualiser(ctx)
         if (nom == null) { info("Enregistrement abandonné"); return }
         if (e.points.size < 2) { info("Trace trop courte : rien à enregistrer"); return }
         viewModelScope.launch {

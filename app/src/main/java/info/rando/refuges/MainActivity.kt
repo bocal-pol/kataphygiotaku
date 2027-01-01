@@ -52,7 +52,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         // Enregistrement interrompu (application fermée par le système) : on le reprend
-        if (info.rando.refuges.enregistrement.Enregistrement.restaurer(this) && aPermission())
+        val enCours = info.rando.refuges.enregistrement.Enregistrement.restaurer(this)
+        val guide = info.rando.refuges.guidage.Guidage.restaurer(this)
+        if ((enCours || guide) && aPermission())
             runCatching { info.rando.refuges.enregistrement.EnregistrementService.lancer(this) }
         gererIntent(intent)
         setContent { App(vm) }

@@ -15,7 +15,7 @@ Kataphygiotaku est une application de randonnée gratuite, sans publicité, sans
 | Point de départ mémorisé | Fonction « Retour au départ » | Sur le téléphone uniquement |
 
 L'autorisation de localisation est facultative : sans elle, la carte et la recherche restent utilisables.
-La position n'est utilisée écran éteint que pendant un **enregistrement de trace que vous avez lancé** : une notification permanente l'indique et permet de le mettre en pause ; il s'arrête quand vous le terminez. Les positions enregistrées ne quittent pas le téléphone.
+La position n'est utilisée écran éteint que pendant un **enregistrement de trace ou un guidage que vous avez lancé** : une notification permanente l'indique et permet de le mettre en pause ; il s'arrête quand vous le terminez. Les positions enregistrées ne quittent pas le téléphone.
 
 Désinstaller l'application supprime toutes ces données.
 

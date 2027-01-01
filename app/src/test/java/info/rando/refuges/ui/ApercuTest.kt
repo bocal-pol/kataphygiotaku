@@ -82,6 +82,23 @@ abstract class Base(nuit: Boolean, store: Boolean = false) {
 
     @Test fun securite() = ecran { SecuriteContenu(pos, 78, {}, {}, {}, {}, dea = dea) }
 
+    @Test fun guidage() = ecran {
+        val alt = listOf(1020.0, 1350.0, 1880.0, 2210.0, 1990.0, 1700.0, 1540.0, 1800.0, 2050.0, 1620.0)
+        val pts = (0..900).map { i -> val k = i / 100.0; val a = alt[k.toInt().coerceAtMost(8)]; val b = alt[(k.toInt() + 1).coerceAtMost(9)]
+            info.rando.refuges.data.TracePt(45.30 + i * 0.0002, 6.60, a + (b - a) * (k % 1)) }
+        val t = info.rando.refuges.data.Trace("x", "Tour du Thabor", listOf(pts), listOf(
+            info.rando.refuges.data.TracePt(pts[300].lat, pts[300].lon, null, "Col des Rochilles"),
+            info.rando.refuges.data.TracePt(pts[560].lat, pts[560].lon, null, "Refuge du Thabor")))
+        val st = info.rando.refuges.util.Geo.stations(t)
+        val s1 = info.rando.refuges.guidage.SuiviTrace(pts, st).maj(pts[180].lat, pts[180].lon).first
+        val s2 = info.rando.refuges.guidage.SuiviTrace(pts, st).run { maj(pts[400].lat, pts[400].lon); maj(pts[410].lat, 6.6016); maj(pts[412].lat, 6.6017).first }
+        val g = info.rando.refuges.guidage.EtatGuidage(true, "x", "Tour du Thabor", pts, st, s1)
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            BlocGuidage(g, {}, {})
+            BlocGuidage(g.copy(suivi = s2), {}, {}, compact = true, boussole = 0f, onCarte = {})
+        }
+    }
+
     @Test fun itineraires() = ecran {
         val l = info.rando.refuges.data.Itineraires.parseListe("""{"elements":[
           {"type":"relation","id":1,"tags":{"route":"hiking","network":"iwn","ref":"JW","name":"Via Mosana","from":"Aix-la-Chapelle","to":"Namur","distance":"147"}},

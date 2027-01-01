@@ -1,0 +1,4 @@
+Nouveautés 1.6 :
+• Guidage sur une trace : vibration et alerte si vous quittez le chemin (même écran éteint), flèche pour le rejoindre, prochaine étape, reste à parcourir et à monter
+• Profil d'altitude en direct avec votre position et les étapes
+• Fusion de plusieurs traces en une seule (ex. les tronçons d'un chemin de Compostelle), inversion du sens d'une trace

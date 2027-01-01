@@ -54,7 +54,7 @@ avec d'autres utilisateurs : **Non**. Achats numériques : **Non**. → Classifi
 **Application d'actualités / gouvernementale / santé / finance** → Non.
 
 **Autorisations de service de premier plan** (depuis la version 1.2) — type **Localisation** :
-- Fonctionnalité : « Enregistrement d'une trace de randonnée lancé par l'utilisateur ; la position est suivie écran éteint pour mesurer distance et dénivelé, avec une notification permanente et un bouton pause. »
+- Fonctionnalité : « Enregistrement d'une trace et guidage sur une trace, lancés par l'utilisateur ; la position est suivie écran éteint pour mesurer distance et dénivelé et pour alerter (vibration) quand le randonneur quitte le chemin, avec une notification permanente et un bouton d'arrêt. »
 - Google demande une **courte vidéo** (lien YouTube non répertorié) : filmer l'écran → onglet Traces → « Démarrer l'enregistrement » → la notification apparaît → écran éteint → rallumer → « Terminer ».
 - La position en arrière-plan (`ACCESS_BACKGROUND_LOCATION`) n'est **pas** demandée.
 
